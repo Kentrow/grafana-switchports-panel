@@ -26,23 +26,54 @@ export function isAlertsFrame(frame: DataFrame, chosen?: string): boolean {
 
 const isActive = (state: string | undefined) => state?.toLowerCase() !== 'pending';
 
+type Read = Omit<FoundAlert, 'critical'>;
+
+/** An alert whose last point is far from the end of the data is over. */
+const isOver = (last: number, step: number | undefined, end: number | undefined) =>
+  end !== undefined && step !== undefined && end - last > 2 * step;
+
+/**
+ * The current alerts of a table with a row per sample, as Prometheus gives a range query in Table format: the same alert
+ * is there at several times. In any other table, the time is that of the alert, however old.
+ */
+function currentRows(alerts: Array<{ alert: Read; time: number }>, end: number | undefined): Read[] {
+  const latest = new Map<string, { alert: Read; time: number }>();
+  let sampled = false;
+  for (const row of alerts) {
+    const key = JSON.stringify(row.alert);
+    const previous = latest.get(key);
+    sampled ||= previous !== undefined && previous.time !== row.time;
+    if (!previous || row.time > previous.time) {
+      latest.set(key, row);
+    }
+  }
+  if (!sampled) {
+    return alerts.map(({ alert }) => alert);
+  }
+  const times = [...new Set(alerts.map(({ time }) => time))].sort((a, b) => a - b);
+  const step = Math.min(...times.slice(1).map((time, i) => time - times[i]));
+  return [...latest.values()].filter(({ time }) => !isOver(time, step, end)).map(({ alert }) => alert);
+}
+
 /** The alerts of a table, one per row. */
-function tableAlerts(frame: DataFrame, { columns }: AlertOptions): Array<Omit<FoundAlert, 'critical'>> {
+function tableAlerts(frame: DataFrame, { columns }: AlertOptions, end: number | undefined): Read[] {
   const text = (field: Field | undefined, row: number) => toText(field?.values[row]);
   const [name, severity, state] = ['alertname', 'severity', 'alertstate'].map((column) => findField(frame, column));
+  const time = frame.fields.find((field) => field.type === FieldType.time);
   const [device] = columnFields(frame, 'device', columns);
   const ports = columnFields(frame, 'port', columns);
-  return Array.from({ length: frame.length }, (_, row) => row).flatMap((row) =>
-    isActive(text(state, row))
-      ? [
-          {
-            name: text(name, row) ?? 'Alert',
-            device: text(device, row),
-            ports: ports.flatMap((field) => text(field, row) ?? []),
-            severity: text(severity, row),
-          },
-        ]
-      : []
+  const rows = Array.from({ length: frame.length }, (_, row) => row).filter((row) => isActive(text(state, row)));
+  return currentRows(
+    rows.map((row) => ({
+      time: Number(time?.values[row] ?? 0),
+      alert: {
+        name: text(name, row) ?? 'Alert',
+        device: text(device, row),
+        ports: ports.flatMap((field) => text(field, row) ?? []),
+        severity: text(severity, row),
+      },
+    })),
+    end
   );
 }
 
@@ -52,10 +83,8 @@ function tableAlerts(frame: DataFrame, { columns }: AlertOptions): Array<Omit<Fo
  */
 function seriesAlerts(frame: DataFrame, options: AlertOptions, end: number | undefined) {
   const interval = frame.fields.find((f) => f.type === FieldType.time)?.config.interval ?? undefined;
-  return seriesOf([frame]).flatMap(({ labels, value, time, step }): Array<Omit<FoundAlert, 'critical'>> => {
-    const pace = interval ?? step;
-    const ended = end !== undefined && pace !== undefined && end - time > 2 * pace;
-    if (ended || !Number(value) || !isActive(labels.alertstate)) {
+  return seriesOf([frame]).flatMap(({ labels, value, time, step }): Read[] => {
+    if (isOver(time, interval ?? step, end) || !Number(value) || !isActive(labels.alertstate)) {
       return [];
     }
     return [{ ...seriesNames(labels, options), name: labels.alertname ?? 'Alert', severity: toText(labels.severity) }];
@@ -67,7 +96,7 @@ export function readAlerts(frames: DataFrame[], options: AlertOptions, end?: num
   const critical = new Set(options.criticalSeverities.map((s) => s.trim().toLowerCase()));
   return frames
     .flatMap((frame) =>
-      frame.fields.some((field) => field.labels) ? seriesAlerts(frame, options, end) : tableAlerts(frame, options)
+      frame.fields.some((field) => field.labels) ? seriesAlerts(frame, options, end) : tableAlerts(frame, options, end)
     )
     .map((alert) => ({ ...alert, critical: critical.has(alert.severity?.toLowerCase() ?? '') }));
 }

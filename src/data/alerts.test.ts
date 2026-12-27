@@ -59,6 +59,26 @@ describe('readAlerts', () => {
     expect(read([ended], {}, 70_000)).toEqual([]);
   });
 
+  it('counts an alert once in a table with a row per sample, and leaves out those that ended', () => {
+    // As Prometheus gives a range query in Table format.
+    const row = (minute: number, name: string, port: string) => `2026-12-27T10:0${minute}:00Z,${name},sw-01,${port}`;
+    const table = csvToFrame(
+      [
+        ...['time,alertname,device,port', row(1, 'Ended', '1'), row(2, 'Ended', '1')],
+        ...[row(6, 'Active', '2'), row(7, 'Active', '2'), row(8, 'Active', '2')],
+      ].join('\n'),
+      'B'
+    );
+    const end = Date.parse('2026-12-27T10:08:30Z');
+    expect(read([table], {}, end).map((a) => a.name)).toEqual(['Active']);
+    expect(read([table], {}, end + 3600_000)).toEqual([]);
+  });
+
+  it('keeps the old alerts of a table that has the time of their start', () => {
+    const table = csvToFrame('time,alertname\n2026-12-20T10:00:00Z,A\n2026-12-27T10:00:00Z,B\n', 'B');
+    expect(read([table], {}, Date.parse('2026-12-27T12:00:00Z')).map((a) => a.name)).toEqual(['A', 'B']);
+  });
+
   it('keeps the alert of an instant query', () => {
     expect(read([alertSeries({ ifName: '1' }, 1, [70_000])], {}, 70_000)).toHaveLength(1);
   });
