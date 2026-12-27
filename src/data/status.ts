@@ -69,3 +69,18 @@ export function poeState(raw: unknown): PoeState | undefined {
   const value = normalize(raw);
   return POE_DELIVERING.has(value) ? 'delivering' : POE_FAULT.has(value) ? 'fault' : undefined;
 }
+
+/** Texts of pethPsePortDetectionStatus, from 1. */
+const POE_TEXT = ['disabled', 'searching', 'delivering power', 'fault', 'test', 'fault of the powered device'];
+
+/** The PoE state in words; a text that the source gives stays as it is. */
+export function poeText(raw: unknown): string | undefined {
+  const text = toText(raw);
+  return text && (POE_TEXT[Number(text) - 1] ?? text);
+}
+
+/** What the administrator wants, up or down, whatever the way the source tells it. */
+export function adminText(raw: unknown): string | undefined {
+  const value = normalize(raw);
+  return value === '' ? undefined : ADMIN_DOWN.has(value) ? 'down' : 'up';
+}

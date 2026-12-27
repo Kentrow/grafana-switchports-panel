@@ -10,6 +10,8 @@ export interface SeriesLabels {
 
 export interface SeriesOptions extends SeriesLabels {
   columns: ColumnMapping;
+  /** Labels that the panel shows, next to those of the contract. */
+  extraLabels?: string[];
 }
 
 /** A port known from its series, with a value per column. */
@@ -185,7 +187,10 @@ const { compare } = new Intl.Collator('en', { numeric: true });
  * series gives its last value to its port, in a column named after its metric. The labels that describe the port fill
  * the columns that no metric gives.
  */
-export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: SeriesOptions): SeriesPorts {
+export function readSeries(
+  frames: DataFrame[],
+  { columns: mapping, extraLabels = [], ...saved }: SeriesOptions
+): SeriesPorts {
   const labels = labelOptions(saved);
   const all = seriesOf(frames);
   const nameOf = columnNames(all);
@@ -225,7 +230,7 @@ export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: 
     columns.push(...UNPOLLER_COLUMNS.filter(({ name }) => !metrics.has(name)));
   }
   const taken = new Set(columns.map((c) => c.name.toLowerCase()));
-  const labelNames = [...new Set([...LABEL_COLUMNS, ...Object.values(mapping)])].filter(
+  const labelNames = [...new Set([...LABEL_COLUMNS, ...Object.values(mapping), ...extraLabels])].filter(
     (name) => !taken.has(name.toLowerCase())
   );
   const used = new Set<string>();

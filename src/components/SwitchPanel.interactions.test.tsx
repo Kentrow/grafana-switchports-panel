@@ -1,0 +1,122 @@
+import React from 'react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { DataFrame, DataLink } from '@grafana/data';
+import { locationService } from '@grafana/runtime';
+import { csvToFrame, loadFixture } from '../testing/fixtures';
+import { panelProps } from '../testing/panel';
+import { series } from '../testing/series';
+import { SwitchPortsOptions } from '../types';
+import { Faceplate } from './Faceplate';
+import { SwitchPanel } from './SwitchPanel';
+
+// Counts the renders of the front panels, to check that hovering does not draw them again.
+jest.mock('./Faceplate', () => {
+  const actual = jest.requireActual('./Faceplate');
+  return { ...actual, Faceplate: jest.fn(actual.Faceplate.type) };
+});
+
+const shape = (name: string) => screen.getByTestId(`port-${name}`).querySelector('rect')!;
+const hover = (name: string) => fireEvent.mouseMove(shape(name));
+const draw = (frames: DataFrame[], options: Partial<SwitchPortsOptions> = {}, links?: DataLink[]) =>
+  render(<SwitchPanel {...panelProps(frames, options, {}, { fieldConfig: { defaults: { links }, overrides: [] } })} />);
+/** Rows of the card, by title. */
+const card = () =>
+  Object.fromEntries(
+    within(screen.getByTestId('port-card'))
+      .getAllByRole('row')
+      .map((row) => [row.querySelector('th')!.textContent, row.querySelector('td')!.textContent])
+  );
+
+describe('port card', () => {
+  it('tells what is known of the port, then the other columns', () => {
+    draw(loadFixture('views'), { valueFields: ['load'] });
+    hover('Te1/1/1');
+    expect(screen.getByTestId('port-card')).toHaveTextContent('Te1/1/1');
+    expect(screen.getByTestId('port-card')).toHaveTextContent('Link up');
+    expect(card()).toEqual({
+      ...{ Description: 'Uplink sw-core-01', 'Admin status': 'up', Speed: '10 Gb/s', load: '0.610' },
+      ...{ VLAN: 'trunk', Aggregate: 'Po1', lldp_neighbour: 'sw-core-01' },
+    });
+  });
+
+  it('gives the PoE state in words, and the text of a fault', () => {
+    draw([csvToFrame('port,status,poe_status\n1,err-disabled,4\n2,up,2\n', 'A')]);
+    hover('1');
+    expect(card()).toEqual({ Status: 'err-disabled', PoE: 'fault' });
+    hover('2');
+    expect(card()).toEqual({ PoE: 'searching' });
+  });
+
+  it('lists the other interfaces of the same place', () => {
+    draw(loadFixture('shared-cages'));
+    hover('Te1/1/1');
+    expect(card()['Same place']).toBe('Fo1/1/1 (no link), Gi1/1/1 (no link)');
+  });
+
+  it('names the alerts, with their severity', () => {
+    draw(loadFixture('alerts'));
+    hover('Gi1/0/7');
+    expect(
+      within(screen.getByTestId('port-card-alerts'))
+        .getAllByRole('listitem')
+        .map((i) => i.textContent)
+    ).toEqual(['InputErrors · warning', 'HighLoad · critical']);
+  });
+
+  it('shows a label of the series that Card columns asks for', () => {
+    const labels = { instance: 'sw-01', ifName: '1', neighbour: 'sw-02', job: 'snmp' };
+    draw([series('ifOperStatus', labels, 1)], { cardColumns: ['neighbour'] });
+    hover('1');
+    expect(card()).toEqual({ neighbour: 'sw-02' });
+  });
+
+  it('follows the pointer without drawing the switch again, and leaves with it', () => {
+    draw(loadFixture('views'));
+    const renders = jest.mocked(Faceplate).mock.calls.length;
+    hover('Gi1/0/1');
+    hover('Gi1/0/2');
+    expect(screen.getByTestId('port-card')).toHaveTextContent('Gi1/0/2');
+    fireEvent.mouseMove(screen.getByTestId('band'));
+    expect(screen.queryByTestId('port-card')).toBeNull();
+    expect(jest.mocked(Faceplate).mock.calls.length).toBe(renders);
+  });
+
+  it('is there for a port without place', () => {
+    draw(loadFixture('states'));
+    fireEvent.mouseMove(screen.getByTestId('port-Uplink to core'));
+    expect(screen.getByTestId('port-card')).toHaveTextContent('Uplink to core');
+  });
+
+  it('gives way to the tooltip of the browser when the option is off', () => {
+    draw(loadFixture('views'), { tooltip: false });
+    hover('Gi1/0/1');
+    expect(screen.queryByTestId('port-card')).toBeNull();
+    expect(screen.getByTestId('port-Gi1/0/1').querySelector('title')).toHaveTextContent('Gi1/0/1: link up');
+  });
+});
+
+describe('data links', () => {
+  const DETAILS = { title: 'Details', url: '/d/port' };
+
+  it('follows the only link on click', () => {
+    const push = jest.spyOn(locationService, 'push').mockImplementation(() => {});
+    draw(loadFixture('views'), {}, [DETAILS]);
+    fireEvent.click(shape('Gi1/0/1'));
+    expect(push).toHaveBeenCalledWith('/d/port');
+  });
+
+  it('opens a menu when there are several, instead of the card', () => {
+    draw(loadFixture('views'), {}, [DETAILS, { title: 'Switch', url: '/d/switch' }]);
+    hover('Gi1/0/1');
+    fireEvent.click(shape('Gi1/0/1'));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Details', 'Switch']);
+    expect(screen.queryByTestId('port-card')).toBeNull();
+  });
+
+  it('does nothing on a click beside the ports', () => {
+    const push = jest.spyOn(locationService, 'push').mockClear();
+    draw(loadFixture('views'), {}, [DETAILS]);
+    fireEvent.click(screen.getByTestId('band'));
+    expect(push).not.toHaveBeenCalled();
+  });
+});

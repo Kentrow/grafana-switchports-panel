@@ -22,6 +22,8 @@ interface PortShapeProps {
   label?: string;
   cage: boolean;
   look?: PortLook;
+  /** Tooltip of the browser, when there is no card. */
+  titled: boolean;
   styles: PortStyles;
 }
 
@@ -91,11 +93,19 @@ const Bolt = ({ poe, box, color, styles }: { poe: PoeState; box: Box; color?: st
 const numberStyle = (state: PortState, styles: PortStyles) =>
   state === 'up' || state === 'fault' || state === 'disabled' ? styles[`${state}Number`] : undefined;
 
-export const PortShape = ({ port, shared, box, label, cage, look = {}, styles }: PortShapeProps) => {
+export const PortShape = ({ port, shared, box, label, cage, look = {}, titled, styles }: PortShapeProps) => {
   const alerts = placeAlerts(port, shared);
+  const title = portTitle(port, shared);
   return (
-    <g data-testid={`port-${port.name}`} data-port={port.name} data-state={port.state}>
-      <title>{portTitle(port, shared)}</title>
+    <g
+      role="img"
+      aria-label={title}
+      data-testid={`port-${port.name}`}
+      data-port={port.name}
+      data-row={port.row}
+      data-state={port.state}
+    >
+      {titled && <title>{title}</title>}
       <rect
         {...box}
         rx={cage ? 0 : 3}

@@ -22,7 +22,7 @@ export interface PortLook {
   /** The value, with its unit. */
   valueText?: string;
   /** Column that gave the value. */
-  column?: string;
+  field?: Field;
 }
 
 interface ColourItem {
@@ -145,7 +145,7 @@ export function portLooks(
       continue;
     }
     const { text: valueText, color } = colour.display(colour.field.values[port.row]);
-    const look: PortLook = { valueText, column: colour.title };
+    const look: PortLook = { valueText, field: colour.field };
     if (port.state === 'up' || (port.state === 'unknown' && !colour.categorical)) {
       look.fill = color;
       look.text = textOn(color);

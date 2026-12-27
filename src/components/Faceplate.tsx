@@ -31,17 +31,18 @@ interface SlotShapeProps {
   box: Box;
   cage: boolean;
   looks: Map<Port, PortLook>;
+  titled: boolean;
   styles: PortStyles;
   emptyStyle: string;
 }
 
-const SlotShape = ({ slot, box, cage, looks, styles, emptyStyle }: SlotShapeProps) => {
+const SlotShape = ({ slot, box, cage, looks, titled, styles, emptyStyle }: SlotShapeProps) => {
   if (slot.kind === 'empty') {
     return <rect {...box} rx={cage ? 0 : 3} className={emptyStyle} data-empty={slot.number} />;
   }
   if (slot.kind === 'port') {
     const { port, shared, number } = slot;
-    const shape = { port, shared, box, cage, styles };
+    const shape = { port, shared, box, cage, titled, styles };
     return <PortShape {...shape} label={String(number)} look={looks.get(port)} />;
   }
   const boxes = laneBoxes(slot.lanes.length, box);
@@ -49,7 +50,12 @@ const SlotShape = ({ slot, box, cage, looks, styles, emptyStyle }: SlotShapeProp
     <g data-lanes={slot.number}>
       {slot.lanes.map((port, i) =>
         port ? (
-          <PortShape key={i} {...{ port, shared: slot.shared, box: boxes[i], styles }} cage look={looks.get(port)} />
+          <PortShape
+            key={i}
+            {...{ port, shared: slot.shared, box: boxes[i], titled, styles }}
+            cage
+            look={looks.get(port)}
+          />
         ) : (
           <rect key={i} {...boxes[i]} className={emptyStyle} />
         )
@@ -66,6 +72,8 @@ interface FaceplateProps {
   /** Drawn on the left. */
   management: Port[];
   looks: Map<Port, PortLook>;
+  /** Tooltip of the browser on each port. */
+  titled: boolean;
   /** Read by the screen readers. */
   label: string;
 }
@@ -74,7 +82,15 @@ interface FaceplateProps {
 export const bandRows = (band: Band) => Math.max(1, ...band.blocks.map((b) => b.rows));
 
 /** One band of a switch: the management ports, the main block and the cages. It places nothing itself. */
-export const Faceplate = memo(function Faceplate({ band, geometry, size, management, looks, label }: FaceplateProps) {
+export const Faceplate = memo(function Faceplate({
+  band,
+  geometry,
+  size,
+  management,
+  looks,
+  titled,
+  label,
+}: FaceplateProps) {
   const styles = useStyles2(getStyles);
   const portStyles = useStyles2(getPortStyles);
   const rows = bandRows(band);
@@ -95,6 +111,7 @@ export const Faceplate = memo(function Faceplate({ band, geometry, size, managem
         box={box(x + columnX(slot.column), slot.row)}
         cage={block.media === 'cage'}
         looks={looks}
+        titled={titled}
         styles={portStyles}
         emptyStyle={styles.empty}
       />
@@ -119,6 +136,7 @@ export const Faceplate = memo(function Faceplate({ band, geometry, size, managem
           label="M"
           cage={false}
           look={looks.get(port)}
+          titled={titled}
           styles={portStyles}
         />
       ))}

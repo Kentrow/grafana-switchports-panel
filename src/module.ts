@@ -233,8 +233,22 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
       .addBooleanSwitch({
         path: 'tooltip',
         name: 'Tooltip',
-        description: 'Port card on hover and on focus.',
+        description: 'Card of the port on hover.',
         category: INTERACTIONS,
         defaultValue: DEFAULT_OPTIONS.tooltip,
+      })
+      .addMultiSelect({
+        path: 'cardColumns',
+        name: 'Card columns',
+        description:
+          'Columns added to the card, in this order. Labels of the series are accepted. Empty: every other column.',
+        category: INTERACTIONS,
+        defaultValue: DEFAULT_OPTIONS.cardColumns,
+        settings: {
+          allowCustomValue: true,
+          options: [],
+          getOptions: async ({ data, options }) => multiOptions(columnNames(data, options)),
+        },
+        showIf: ({ tooltip }) => tooltip,
       });
   });

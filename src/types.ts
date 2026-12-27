@@ -173,8 +173,10 @@ export interface SwitchPortsOptions {
   hidden: string[];
   /** Management port apart, on the left. */
   showManagement: boolean;
-  /** Tooltip on hover and on focus. */
+  /** Card of a port on hover. */
   tooltip: boolean;
+  /** Extra columns of the card, in this order; all of them when empty. Labels of the series are accepted. */
+  cardColumns: string[];
   expectedUp: ExpectedUp;
 }
 
@@ -193,5 +195,6 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   hidden: [],
   showManagement: true,
   tooltip: true,
+  cardColumns: [],
   expectedUp: 'none',
 };

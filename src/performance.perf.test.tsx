@@ -1,6 +1,6 @@
 import React from 'react';
 import { DataFrame } from '@grafana/data';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { SwitchPanel } from './components/SwitchPanel';
 import { buildModel } from './model';
 import { loadFixture } from './testing/fixtures';
@@ -63,5 +63,13 @@ describe.each([
     );
     expect(document.querySelectorAll('[data-port]')).toHaveLength(1248);
     expect(time).toBeLessThan(100);
+  });
+
+  it('shows the card of the next port in less than 2 ms', () => {
+    render(<SwitchPanel {...panelProps(frames)} />);
+    const ports = [...document.querySelectorAll('[data-port] > rect')].slice(0, 100);
+    const time = best(() => ports.forEach((port) => fireEvent.mouseMove(port)));
+    expect(screen.getByTestId('port-card')).toBeInTheDocument();
+    expect(time / ports.length).toBeLessThan(2);
   });
 });

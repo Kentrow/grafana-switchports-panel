@@ -61,7 +61,8 @@ describe('SwitchPanel', () => {
 
   it('names each port and the interfaces that share its place', () => {
     draw('shared-cages');
-    expect(screen.getByTestId('port-Te1/1/1').querySelector('title')).toHaveTextContent(
+    expect(screen.getByTestId('port-Te1/1/1')).toHaveAttribute(
+      'aria-label',
       'Te1/1/1: link up (same place: Fo1/1/1, Gi1/1/1)'
     );
   });
@@ -71,11 +72,11 @@ describe('SwitchPanel', () => {
     expect(document.querySelectorAll('[data-empty]')).toHaveLength(4);
   });
 
-  it('tells the state of each port, in the drawing and in its title', () => {
+  it('tells the state of each port, in the drawing and in words', () => {
     render(<SwitchPanel {...panelProps(loadFixture('states'), { expectedUp: 'expected' })} />);
     const told = (name: string) => {
       const port = screen.getByTestId(`port-${name}`);
-      return [port.getAttribute('data-state'), port.querySelector('title')!.textContent];
+      return [port.getAttribute('data-state'), port.getAttribute('aria-label')];
     };
     expect([1, 2, 3, 4, 5, 6].map((n) => told(`Gi1/0/${n}`))).toEqual([
       ['up', 'Gi1/0/1: link up'],
@@ -110,7 +111,7 @@ describe('SwitchPanel', () => {
     ]);
     const unplaced = screen.getByTestId('port-Uplink to core');
     expect(unplaced).toHaveAttribute('data-state', 'fault');
-    expect(unplaced).toHaveAttribute('title', 'Uplink to core: fault');
+    expect(unplaced).toHaveAttribute('aria-label', 'Uplink to core: fault');
   });
 
   it('colours the active ports by the column that a variable chooses', () => {
@@ -152,6 +153,10 @@ describe('SwitchPanel', () => {
       expect(mark('Gi1/0/1', 'alert')).toHaveAttribute('data-critical', 'true');
       expect(mark('Gi1/0/3', 'alert')).toHaveAttribute('data-critical', 'false');
       expect(mark('Gi1/0/4', 'alert')).toBeNull();
+      expect(screen.getByTestId('port-Gi1/0/1')).toHaveAttribute(
+        'aria-label',
+        'Gi1/0/1: link up, 2 alerts: LinkFlap, Errors'
+      );
     });
 
     it('leaves the state of the port as it is', () => {

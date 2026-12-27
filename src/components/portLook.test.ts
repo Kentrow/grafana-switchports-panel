@@ -69,8 +69,8 @@ describe('colour of a number', () => {
 
   it('leaves the ports without link and the disabled ones to their state, but tells their value', () => {
     const { of } = look([TABLE]);
-    expect(of('p4')).toEqual({ valueText: '95%', column: 'value' });
-    expect(of('p5')).toEqual({ valueText: '95%', column: 'value' });
+    expect(of('p4')).toEqual({ valueText: '95%', field: expect.objectContaining({ name: 'value' }) });
+    expect(of('p5')).toEqual({ valueText: '95%', field: expect.objectContaining({ name: 'value' }) });
   });
 
   it('is there for a port that has no state', () => {

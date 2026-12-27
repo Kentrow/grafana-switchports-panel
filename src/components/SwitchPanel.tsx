@@ -6,11 +6,12 @@ import { useStyles2, useTheme2 } from '@grafana/ui';
 import { dataEnd } from '../data/alerts';
 import { missingColourIssue } from '../layout/issues';
 import { bandGeometry, bandLabels, portSize } from '../layout/geometry';
-import { portsOf } from '../layout/ports';
+import { drawnPorts, portsOf } from '../layout/ports';
 import { buildModel } from '../model';
 import { Band, DEFAULT_OPTIONS, DeviceLayout, SwitchPortsOptions } from '../types';
 import { BAND_PADDING, bandRows, Faceplate } from './Faceplate';
 import { IssueIndicator } from './IssueIndicator';
+import { PortInteractions } from './PortInteractions';
 import { PortLook, portLooks } from './portLook';
 import { portTitle } from './states';
 import { resolveList } from './variables';
@@ -35,14 +36,21 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   const options = useMemo(() => ({ ...DEFAULT_OPTIONS, ...saved }), [saved]);
   // The alerts that ended before the end of the range are not active.
   const end = dataEnd(data);
-  const model = useMemo(() => buildModel(data.series, options, end), [data.series, options, end]);
   // Resolved from variables on each render, and compared as a string, so that the looks are only computed on a change.
   const colourKey = resolveList(options.valueFields, replaceVariables).join('\n');
+  const model = useMemo(() => {
+    const extraLabels = [...options.cardColumns, ...colourKey.split('\n')];
+    return buildModel(data.series, { ...options, extraLabels }, end);
+  }, [data.series, options, colourKey, end]);
   const { looks, missing } = useMemo(() => {
     const valueFields = colourKey ? colourKey.split('\n') : [];
     const ports = model.devices.flatMap(portsOf);
     return portLooks(ports, model.table?.frame, { valueFields, columns: options.columns }, theme, timeZone);
   }, [model, colourKey, options.columns, theme, timeZone]);
+  const ports = useMemo(
+    () => new Map(model.devices.flatMap(drawnPorts).map((drawnPort) => [drawnPort.port.row, drawnPort])),
+    [model.devices]
+  );
   const issues = useMemo(() => [...missing.map(missingColourIssue), ...model.issues], [missing, model.issues]);
   const drawn = useMemo(
     () =>
@@ -83,7 +91,18 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   return (
     <div className={styles.panel} style={{ width, height }} data-testid="switch-ports">
       <IssueIndicator issues={issues} />
-      <div className={styles.scroll}>
+      <PortInteractions
+        ports={ports}
+        looks={looks}
+        table={model.table}
+        columns={options.columns}
+        cardColumns={options.cardColumns}
+        defaults={fieldConfig.defaults}
+        links={{ defaults: fieldConfig.defaults.links, replaceVariables, timeZone }}
+        tooltip={options.tooltip}
+        width={width}
+        height={height}
+      >
         {drawn.map(({ layout, bands }) => (
           <section key={layout.device} className={styles.device} data-testid={`device-${layout.device}`}>
             {layout.device && <h6 className={styles.title}>{layout.device}</h6>}
@@ -100,6 +119,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
                   size={size}
                   management={management}
                   looks={looks}
+                  titled={!options.tooltip}
                   label={[layout.device, label].filter(Boolean).join(' ') || 'Switch'}
                 />
               </div>
@@ -111,7 +131,10 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
                   <span
                     key={port.name}
                     className={cx(styles.chip, styles[port.state])}
-                    title={portTitle(port)}
+                    role="img"
+                    aria-label={portTitle(port)}
+                    title={options.tooltip ? undefined : portTitle(port)}
+                    data-row={port.row}
                     style={chipColour(looks.get(port))}
                     data-testid={`port-${port.name}`}
                     data-port={port.name}
@@ -124,14 +147,13 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
             )}
           </section>
         ))}
-      </div>
+      </PortInteractions>
     </div>
   );
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
   panel: css({ position: 'relative' }),
-  scroll: css({ width: '100%', height: '100%', overflow: 'auto' }),
   message: css({ color: theme.colors.text.secondary, padding: theme.spacing(1) }),
   device: css({ marginBottom: theme.spacing(2) }),
   title: css({ margin: theme.spacing(0, 0, 0.5), fontSize: theme.typography.pxToRem(14) }),

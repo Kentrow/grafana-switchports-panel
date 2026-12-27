@@ -107,6 +107,12 @@ export const noPortsIssue = (): Issue => ({
   message: `No table with a port column (${COLUMNS.port.join(', ')}), and no labelled series of ports.`,
 });
 
+/** Reads a column in a row: the first of its fields that has a value there. */
+export function columnReader(frame: DataFrame, column: Column, columns: ColumnMapping): (row: number) => unknown {
+  const fields = columnFields(frame, column, columns);
+  return (row) => fields.find((field) => toText(field.values[row]) !== undefined)?.values[row];
+}
+
 const POSITION_PARTS = ['member', 'module', 'number', 'lane'] as const;
 
 /**
@@ -132,18 +138,7 @@ export function readPorts(
   options: ReadOptions
 ): { ports: Port[]; issues: Issue[] } {
   const { columns } = options;
-  /** Value of a column: the first of its fields that has one for the row. */
-  const reader = (column: Column) => {
-    const fields = columnFields(frame, column, columns);
-    return (row: number): unknown => {
-      for (const field of fields) {
-        if (toText(field.values[row]) !== undefined) {
-          return field.values[row];
-        }
-      }
-      return undefined;
-    };
-  };
+  const reader = (column: Column) => columnReader(frame, column, columns);
   const [status, admin, expected] = [reader('status'), reader('admin_status'), reader('expected')];
   const [speed, type, connector] = [reader('speed'), reader('type'), reader('connector')];
   const [mgmtOnly, descr] = [reader('mgmt_only'), reader('ifDescr')];

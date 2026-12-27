@@ -20,3 +20,6 @@
 - Active alerts, from a table or from the ALERTS series of Prometheus: a badge on the port, red when one is critical. A
   port that an alert names keeps its state. Options Alerts frame and Critical severities.
 - PoE: a bolt on the ports that deliver power, in red and struck through on those in fault.
+- Card of a port on hover: state, description, speed, value, VLAN, PoE, aggregate, alerts, and the other columns. Options
+  Tooltip and Card columns, which also accepts the labels of the series.
+- Data links of Grafana on the ports, with the columns of the port: one is followed on click, several open a menu.
