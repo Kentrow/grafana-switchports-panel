@@ -98,13 +98,15 @@ if (named.length === 0) {
 // The same description gives the same replacement, so that the ports that share one still do.
 const descriptions = new Map();
 const rows = named.map(([, i]) => {
-  // Only when it tells more than the name.
-  if (i.ifDescr === i.ifName) {
+  // ifDescr is kept only when it tells more than the name. SR Linux repeats the name, then the description.
+  if (i.ifDescr?.startsWith(i.ifName)) {
     i.ifDescr = '';
   }
   if (i.ifAlias) {
-    descriptions.set(i.ifAlias, descriptions.get(i.ifAlias) ?? `Description ${descriptions.size + 1}`);
-    i.ifAlias = descriptions.get(i.ifAlias);
+    const replacement = descriptions.get(i.ifAlias) ?? `Description ${descriptions.size + 1}`;
+    descriptions.set(i.ifAlias, replacement);
+    i.ifDescr = i.ifDescr?.replaceAll(i.ifAlias, replacement);
+    i.ifAlias = replacement;
   }
   return [args.as, ...Object.keys(COLUMNS).map((object) => cell(i[object]))].join(',');
 });
