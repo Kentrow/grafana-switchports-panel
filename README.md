@@ -6,8 +6,11 @@
 The front panel of your switches, port by port, laid out from the interface names and coloured by link state or by any
 metric. Data comes from any source that returns a table or labelled series.
 
-**Work in progress**: the panel draws the ports at their place, with their state. The colours by value, the port card and
-the alerts come next.
+- Stacks, chassis, uplink modules and broken out ports are placed without a setting.
+- The colour shows the link, or any metric: load, speed, errors, PoE, VLAN. Active alerts put a badge on their port.
+- A card on hover, data links on click, highlight of a port from a dashboard variable, keyboard navigation.
+
+**Work in progress**: the panel is not published yet, and its recipes are being checked one by one.
 
 **[User documentation](src/README.md)**: it is also the page of the plugin in the Grafana catalog.
 
