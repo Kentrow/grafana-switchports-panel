@@ -61,10 +61,14 @@ function fromWalk(file) {
   const interfaces = new Map();
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const match = line.match(/^(?:IF-MIB::)?(\w+)\.(\d+) = ?(.*)$/);
-    if (match && match[1] in COLUMNS) {
+    if (match && (match[1] in COLUMNS || match[1] === 'ifDescr')) {
       const [, object, index, value] = match;
       interfaces.set(index, { ...interfaces.get(index), [object]: value.trim().replace(/^"(.*)"$/, '$1') });
     }
+  }
+  // Without an ifName, the interface is known by its ifDescr, as from Prometheus.
+  for (const entry of interfaces.values()) {
+    entry.ifName ||= entry.ifDescr;
   }
   return interfaces;
 }
@@ -101,6 +105,10 @@ const rows = named.map(([, i]) => {
 mkdirSync(OUTPUT, { recursive: true });
 const file = join(OUTPUT, `${args.as}.csv`);
 writeFileSync(file, `device,${Object.values(COLUMNS).join(',')}\n${rows.join('\n')}\n`);
+const unnamed = interfaces.size - named.length;
+if (unnamed > 0) {
+  console.warn(`${unnamed} interfaces without ifName nor ifDescr are left out.`);
+}
 console.log(
   `${rows.length} interfaces written to ${file}. Read it before committing: names can tell more than expected.`
 );
