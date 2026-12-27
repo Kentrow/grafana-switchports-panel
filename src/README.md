@@ -3,8 +3,8 @@
 The front panel of your switches, port by port, laid out from the interface names and coloured by link state or by any
 metric.
 
-**Work in progress**: the panel draws the ports at their place, with their state, their colour, their alerts and their
-card. The highlight by variable, the keyboard and the layouts of odd models come next.
+**Work in progress**: the drawing, the data and the navigation are there. The recipes for NetBox, PoE and Zabbix come
+next.
 
 ## Requirements
 
@@ -83,12 +83,13 @@ options.
 | `value`                              |                                             | Gives the colour, see [Colours](#colours)                                   |
 | `vlan`                               | `untagged_vlan`                             | Native or access VLAN                                                       |
 | `poe_status`                         | `pethPsePortDetectionStatus`                | `3` draws a bolt, `4` and `6` a bolt in fault                               |
-| `lag`                                |                                             | Aggregate that the port belongs to                                          |
+| `lag`                                |                                             | Aggregate that the port belongs to; `0` is none                             |
 | `type`                               | `ifType`                                    | Leaves out virtual interfaces; NetBox types also tell cages                 |
 | `connector`                          | `ifConnectorPresent`                        | False leaves out an interface whose name gives no place                     |
 | `mgmt_only`                          |                                             | True for the management port                                                |
 | `expected`                           |                                             | True for a port that should be up, see **Expected up**                      |
 | `ifDescr`                            |                                             | Second name, next to `ifName`: tells the aggregates that are named as ports |
+| `model`                              |                                             | Model of the switch, for the [layouts](#layouts) table                      |
 | `member`, `module`, `number`, `lane` | `port_num` for `number`                     | Place of the port, instead of the one its name gives                        |
 
 Any other column goes in the card of the port: an LLDP neighbour, a MAC address, a counter.
@@ -103,6 +104,8 @@ or its `ifDescr`, so that `GigabitEthernet1/0/1` in the inventory meets `Gi1/0/1
 come first, and the ports that only the series have are drawn too.
 
 ### UniFi
+
+These two ways are only checked against made-up data, written after the names that the devices and UnPoller give.
 
 Over SNMP, keep `ifDescr` next to `ifName`, and give `ifType` for a USW-Flex-XG.
 
@@ -137,8 +140,8 @@ of the standard options of Grafana.
 
 ## Card and links
 
-The card shows what is known of the port under the pointer. **Card columns** chooses the other columns it shows, and
-accepts a label of the series.
+The card shows what is known of the port under the pointer, or of the one that has the focus. **Card columns** chooses the
+other columns it shows, and accepts a label of the series.
 
 The data links of Grafana open on click, with the columns of the port, whatever the names of yours:
 
@@ -147,6 +150,36 @@ The data links of Grafana open on click, with the columns of the port, whatever 
 ```
 
 A single link is followed directly, several open a menu.
+
+The name of a switch opens the data links that lead to the same place from all its ports, such as
+`/d/switch?var-device=${__data.fields.device}`. In a table, an override **Fields with name** on its column gives it links of
+its own.
+
+## Highlight
+
+The ports that the dashboard variable `port` names get a thick border, and the others fade: a link to the dashboard with
+`var-port=Gi1/0/24` lands on the port. A button above the switches clears it.
+
+- A value is the name of a port, short or long, or `switch:port` when there are several switches: `sw-01:Gi1/0/24`.
+- `*` stands for any characters: `Gi2/0/*` is the second member of a stack. The variable can have several values.
+- A panel that has none of these ports stays as it is, and so does one where they all match, as with **All**.
+- **Highlight variable** chooses another variable. Write it with its `$`, so that the panel follows its changes.
+
+Under the pointer or the focus, a port of an aggregate marks the other members, on any member of the stack.
+
+## Keyboard and screen readers
+
+The ports are one stop in the tab order: the first one, then the last one you were on.
+
+| Key            | Effect                                                                          |
+| -------------- | ------------------------------------------------------------------------------- |
+| Arrows         | Next port as it is drawn, through the lanes, the cages, the bands, the switches |
+| Home, End      | First and last port of the row                                                  |
+| Enter or Space | Opens the links of the port                                                     |
+| Escape         | Closes the card or the menu                                                     |
+
+The name of a switch that has links is a stop of its own. A screen reader says the name of each port, its state, its
+description, its value and its alerts.
 
 ## States
 
@@ -180,12 +213,39 @@ of module 49 next to `Ethernet49/48`.
 
 Nothing disappears silently: the icon in the corner lists what is not drawn, and warns when something is wrong.
 
+### Layouts
+
+When the names are not enough, a second table gives the blocks of ports, one per row, from left to right. The panel finds
+it by its columns `first` and `last`:
+
+```text
+model,module,first,last,rows,order,media,step
+S5248F,,0,47,2,column,cage,1
+S5248F,,48,76,2,column,cage,4
+```
+
+| Column            | Default                                                                    | Use                                                                               |
+| ----------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `device`, `model` | every switch                                                               | Switch, or model from the `model` column of the ports; the switch wins            |
+| `module`          | the main one                                                               | Module that the numbers belong to, on each member of a stack                      |
+| `first`, `last`   | required                                                                   | Numbers of the first and of the last port; every place is drawn                   |
+| `rows`            | 2 when a block of the module has more than 12 ports, else 1                | Rows of the block                                                                 |
+| `order`           | `column`                                                                   | `column`: the second port is below the first one. `row`: it is on its right       |
+| `media`           | from the types, else `cage` for a small module and `copper` for the others | `copper` or `cage`                                                                |
+| `step`            | 1                                                                          | Numbers between two ports, when they count the lanes: those between are the lanes |
+
+A port out of the blocks of its module is drawn on their right, with a warning.
+
+SONiC numbers the ports by their lanes: `Ethernet0`, `Ethernet4`, `Ethernet8`. The panel sees it alone when every port goes
+by 4 or by 8. When some are broken out, or go one by one, give their blocks with a `step`.
+
 ## Options
 
 | Category     | Option               | Default                                     | Effect                                                              |
 | ------------ | -------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
 | Data         | Ports frame          | auto                                        | Query or name of the table of the ports                             |
 | Data         | Alerts frame         | auto                                        | Query or name of the alerts                                         |
+| Data         | Layouts frame        | auto                                        | Query or name of the table of the [layouts](#layouts)               |
 | Data         | Critical severities  | `critical`                                  | Severities drawn in red                                             |
 | Data         | Up values            | `up`, `1`, `true`, `active`, `connected`    | Status values that mean an active link                              |
 | Data         | Fault values         | `err-disabled`, `errdisabled`, `fault`      | Status values that mean a fault                                     |
@@ -198,12 +258,15 @@ Nothing disappears silently: the icon in the corner lists what is not drawn, and
 | Layout       | Ports per group      | 12                                          | Ports between two gaps, 0 for no gap                                |
 | Layout       | Hidden interfaces    | none                                        | Names to leave out, `*` allowed                                     |
 | Layout       | Show management port | on                                          | Draws the management port on the left                               |
+| Display      | Devices              | all                                         | Switches to draw, in this order; variables and `*` accepted         |
+| Display      | Port size            | auto                                        | Side of a port, from 12 to 64 pixels; auto fills the width          |
 | Display      | Expected up          | none                                        | Ports drawn in red without link: described ones, or `expected` ones |
 | Display      | Label template       | none                                        | Replaces the label: `{number} {vlan}`, `{value}` for the colour     |
 | Display      | Port label           | Number                                      | Number, value, VLAN or nothing, where it fits                       |
 | Display      | Show summary         | on                                          | Active and free ports, and those in alert, next to the name         |
 | Display      | Show legend          | on                                          | Ports by state, and key of the colours                              |
-| Interactions | Tooltip              | on                                          | Card of the port on hover                                           |
+| Interactions | Highlight variable   | `$port`                                     | Variable whose ports are highlighted, `*` allowed                   |
+| Interactions | Tooltip              | on                                          | Card of the port on hover and on focus                              |
 | Interactions | Card columns         | all                                         | Other columns of the card, in this order                            |
 
 ## Feedback and contributing

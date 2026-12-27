@@ -42,7 +42,8 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
 
 ## Test data
 
-- `tests/fixtures/` holds the reference data sets: one CSV per frame, or a JSON of frames for the labelled series.
+- `tests/fixtures/` holds the reference data sets: one CSV per frame, in a directory when there are several, or a JSON of
+  frames for the labelled series.
   They are made up, from the way each vendor names its interfaces, one per rule of the placement. All but
   `quick-start.csv` are written by `npm run fixtures`, `large.csv` with 24 switches and 1248 ports among them.
 - `tests/fixtures/captures/` holds the interfaces of real devices, anonymised, written by `npm run capture` from a
@@ -51,8 +52,9 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
   `captures/`, which git ignores. Those named `lab-` come from the simulated switches of [lab/](lab/README.md), which
   run the real system of the vendor.
 - `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the placement, `data.json`,
-  the states and the labelled series, and `views.json`, the colours, the alerts and the links, for the e2e tests, `live.json`, the Prometheus recipe on the metrics of
-  `dev/exporter`, and `lab.json`, the switches of `lab/`.
+  the states and the labelled series, `views.json`, the colours, the alerts and the links, and `navigation.json`, the
+  highlight, the keyboard and the layouts, for the e2e tests; `live.json`, the Prometheus recipe on the metrics of
+  `dev/exporter`; and `lab.json`, the switches of `lab/`.
 - Never edit the generated fixtures or `provisioning/dashboards/*.json` by hand: change the scripts of `scripts/` and
   run them. The CI fails when the committed files differ from what the scripts write.
 

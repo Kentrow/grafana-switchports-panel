@@ -309,7 +309,7 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
       .addBooleanSwitch({
         path: 'tooltip',
         name: 'Tooltip',
-        description: 'Card of the port on hover.',
+        description: 'Card of the port on hover and on focus.',
         category: INTERACTIONS,
         defaultValue: DEFAULT_OPTIONS.tooltip,
       })

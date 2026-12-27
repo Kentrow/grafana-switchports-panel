@@ -26,3 +26,14 @@
 - Legend, with the ports by state and the key of the colours, and summary next to the name of each switch: active ports,
   free ones and ports in alert, then the alerts that no port shows. Options Show legend and Show summary.
 - Options Port label and Label template: the number, the value, the VLAN, or any column of the port.
+- Layouts table, for the ports that the names do not place as on the front panel: blocks by switch, model and module, with
+  their rows, their order, copper or cages, and a step for the numbers that count lanes. Option Layouts frame.
+- SONiC switches whose ports all go by 4 or by 8 are read without a table.
+- Highlight of the ports that a dashboard variable names, with wildcards and a button to clear it. Option Highlight
+  variable.
+- A port of an aggregate marks the other members, on hover and on focus.
+- Keyboard: the ports are one stop in the tab order, the arrow keys follow the front panel, Enter opens the links and
+  Escape closes the card. The name of a port for the screen readers has its description and its value.
+- Links on the name of a switch: those of its column, and those that lead to the same place from all its ports.
+- Options Devices, for the switches to draw and their order, and Port size.
+- The card of a port is no longer cut in a low panel.
