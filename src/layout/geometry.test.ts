@@ -1,0 +1,53 @@
+import { Band, Block } from '../types';
+import { bandGeometry, bandLabels, MAX_PORT_SIZE, MIN_PORT_SIZE, portSize } from './geometry';
+
+const block = (columns: number, rows = 2): Block => ({ media: 'copper', rows, columns, slots: [] });
+const band = (...blocks: Block[]): Band => ({ blocks });
+
+describe('bandGeometry', () => {
+  it('puts a gap after each group of ports, counted over the two rows', () => {
+    const { blocks } = bandGeometry(band(block(24)), 12, 0);
+    const x = [0, 5, 6, 11, 12].map((c) => blocks[0].columnX(c));
+    expect(x).toEqual([0, 5, 6.5, 11.5, 13]);
+  });
+
+  it('puts no gap without groups', () => {
+    expect(bandGeometry(band(block(24)), 0, 0).width).toBe(24);
+  });
+
+  it('puts the cages after a gap, and the management ports before', () => {
+    const { blocks, width } = bandGeometry(band(block(6), block(2)), 12, 1);
+    expect(blocks.map((b) => b.x)).toEqual([2, 9]);
+    expect(width).toBe(11);
+  });
+});
+
+describe('portSize', () => {
+  it('fills the width with the widest band', () => {
+    expect(portSize(600, [20, 30])).toBe(20);
+  });
+
+  it('stays readable and does not grow without end', () => {
+    expect(portSize(200, [60])).toBe(MIN_PORT_SIZE);
+    expect(portSize(2000, [4])).toBe(MAX_PORT_SIZE);
+  });
+});
+
+describe('bandLabels', () => {
+  const labels = (...bands: Array<Pick<Band, 'member' | 'module'>>) =>
+    bandLabels(bands.map((b) => ({ ...b, blocks: [] })));
+
+  it('names the members of a stack and the modules of a chassis', () => {
+    expect(labels({ member: 1 }, { member: 2 })).toEqual(['1', '2']);
+    expect(labels({ module: 3 }, { module: 4 })).toEqual(['3', '4']);
+  });
+
+  it('gives the member of a module only when there are several members', () => {
+    expect(labels({ member: 1, module: 1 }, { member: 1, module: 2 })).toEqual(['1', '2']);
+    expect(labels({ member: 1, module: 1 }, { member: 2, module: 1 })).toEqual(['1/1', '2/1']);
+  });
+
+  it('names nothing when there is one band', () => {
+    expect(labels({ member: 1 })).toEqual(['']);
+  });
+});

@@ -1,12 +1,114 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
-import { loadFixture } from '../testing/fixtures';
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import { csvToFrame, loadFixture } from '../testing/fixtures';
 import { panelProps } from '../testing/panel';
 import { SwitchPanel } from './SwitchPanel';
 
+const draw = (fixture: string, ...rest: Parameters<typeof panelProps> extends [unknown, ...infer R] ? R : never) =>
+  render(<SwitchPanel {...panelProps(loadFixture(fixture), ...rest)} />);
+const portNames = (root: HTMLElement = document.body) =>
+  [...root.querySelectorAll('[data-port]')].map((p) => p.getAttribute('data-port'));
+
 describe('SwitchPanel', () => {
-  it('reads the rows of the quick start', () => {
-    render(<SwitchPanel {...panelProps(loadFixture('quick-start'))} />);
-    expect(screen.getByTestId('switch-ports')).toHaveTextContent('5 rows received');
+  it('draws the ports of the quick start, each with its number', () => {
+    draw('quick-start');
+    const device = screen.getByTestId('device-sw-hq-01');
+    expect(device).toHaveTextContent('sw-hq-01');
+    expect(portNames(device)).toEqual(['Gi1/0/1', 'Gi1/0/2', 'Gi1/0/3', 'Gi1/0/4', 'Te1/1/1']);
+    expect(within(device).getByTestId('port-Gi1/0/4')).toHaveTextContent('4');
+  });
+
+  it('draws one band per member of a stack, with its number, and the management port once', () => {
+    draw('stack');
+    expect(screen.getAllByTestId('band').map((b) => b.getAttribute('data-member'))).toEqual(['1', '2', '3']);
+    expect(screen.getAllByTestId('band-label').map((l) => l.textContent)).toEqual(['1', '2', '3']);
+    expect(screen.getAllByTestId('port-Gi0/0')).toHaveLength(1);
+  });
+
+  it('keeps the ports of the members one above the other, with the management port on one of them', () => {
+    draw('stack');
+    const x = (name: string) => screen.getByTestId(`port-${name}`).querySelector('rect')!.getAttribute('x');
+    expect(x('Gi2/0/1')).toBe(x('Gi1/0/1'));
+    expect(x('Te3/1/1')).toBe(x('Te1/1/1'));
+  });
+
+  it('separates the lanes of a cage', () => {
+    draw('breakout');
+    const [first, second] = [1, 2].map((n) => screen.getByTestId(`port-Ethernet1/49/${n}`).querySelector('rect')!);
+    const number = (rect: Element, name: string) => Number(rect.getAttribute(name));
+    // The outline takes half a pixel on each side: two pixels leave one of them empty.
+    expect(number(second, 'x') - number(first, 'x') - number(first, 'width')).toBe(2);
+  });
+
+  it('leaves the band without label when the switch has only one', () => {
+    draw('zero-based');
+    expect(screen.queryByTestId('band-label')).toBeNull();
+  });
+
+  it('draws the lanes of a port broken out in its cage', () => {
+    draw('breakout');
+    const cage = screen.getByTestId('device-nx-os').querySelector('[data-lanes="49"]');
+    expect(portNames(cage as HTMLElement)).toEqual([1, 2, 3, 4].map((n) => `Ethernet1/49/${n}`));
+  });
+
+  it('draws the ports without position apart, by name', () => {
+    draw('noise');
+    const unplaced = screen.getByTestId('unplaced');
+    expect(portNames(unplaced)).toEqual(['Uplink to core', 'Gi1/2/3/4/5']);
+    expect(unplaced).toHaveTextContent('Uplink to core');
+  });
+
+  it('names each port and the interfaces that share its place', () => {
+    draw('shared-cages');
+    expect(screen.getByTestId('port-Te1/1/1').querySelector('title')).toHaveTextContent(
+      'Te1/1/1 (same place: Fo1/1/1, Gi1/1/1)'
+    );
+  });
+
+  it('draws the missing numbers without a port', () => {
+    draw('noise');
+    expect(document.querySelectorAll('[data-empty]')).toHaveLength(4);
+  });
+
+  it('follows the options of the layout', () => {
+    draw('stack', { hidden: ['Gi*'], showManagement: false });
+    expect(portNames()).toHaveLength(12);
+  });
+
+  it('explains what is expected when the data has no port column', () => {
+    render(<SwitchPanel {...panelProps([csvToFrame('rack\nR1\n', 'A')])} />);
+    expect(screen.getByTestId('switch-empty')).toHaveTextContent('No table with a port column');
+  });
+
+  it('keeps the defaults for the options that the saved panel does not have', () => {
+    const props = panelProps(loadFixture('quick-start'));
+    render(<SwitchPanel {...props} options={{ tooltip: true } as typeof props.options} />);
+    expect(portNames()).toHaveLength(5);
+  });
+});
+
+describe('list of the data problems', () => {
+  it('warns with the number of problems, and tells them first', async () => {
+    draw('noise');
+    const button = screen.getByTestId('issues');
+    expect(button).toHaveAttribute('aria-label', '2 data problems');
+    fireEvent.mouseEnter(button);
+    const items = within(await screen.findByTestId('issues-list')).getAllByRole('listitem');
+    expect(items.map((i) => i.textContent)).toEqual([
+      expect.stringContaining('more than one row'),
+      expect.stringContaining('no position'),
+      expect.stringContaining('9 interfaces without a port'),
+    ]);
+  });
+
+  it('does not warn about what is left out on purpose', () => {
+    draw('stack');
+    expect(screen.getByTestId('issues')).toHaveAttribute('aria-label', 'About the data');
+    expect(screen.getByTestId('issues')).toHaveAttribute('data-level', 'info');
+  });
+
+  it('is not there when there is nothing to tell', () => {
+    draw('quick-start');
+    expect(screen.queryByTestId('issues')).toBeNull();
   });
 });
