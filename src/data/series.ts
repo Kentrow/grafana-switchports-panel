@@ -3,7 +3,7 @@ import { ColumnMapping, DEFAULT_OPTIONS, Issue } from '../types';
 import { toText } from './text';
 
 /** Labels that name the switch, then the port, of a series: the first one that the series has. */
-interface SeriesLabels {
+export interface SeriesLabels {
   seriesDeviceLabels: string[];
   seriesPortLabels: string[];
 }
@@ -64,7 +64,7 @@ function readField(field: Field, labels: Labels, time: Field | undefined, refId:
 }
 
 /** Labelled series of the frames: one per frame for Prometheus, several in a frame joined on time. */
-function seriesOf(frames: DataFrame[]): Series[] {
+export function seriesOf(frames: DataFrame[]): Series[] {
   return frames.flatMap((frame) => {
     const time = frame.fields.find((f) => f.type === FieldType.time);
     return frame.fields.flatMap((field) =>
@@ -149,7 +149,7 @@ const filled = (names: string[], defaults: string[]) => (names.some((n) => n.tri
  * Labels of the switch, but the one that names the port: node_exporter names the interface device, and the machine
  * instance. In the metrics of UnPoller, known by port_id, name is the switch and instance the exporter.
  */
-const deviceLabels = (names: string[], port: string) =>
+const deviceLabels = (names: string[], port: string | undefined) =>
   names.flatMap((name) => {
     if (name === port) {
       return [];
@@ -164,6 +164,20 @@ const UNPOLLER_COLUMNS = [
   { name: 'speed', type: FieldType.number, config: {} },
 ];
 
+/** The labels of the options, or the defaults when an option was emptied. */
+const labelOptions = ({ seriesDeviceLabels, seriesPortLabels }: SeriesLabels): SeriesLabels => ({
+  seriesDeviceLabels: filled(seriesDeviceLabels, DEFAULT_OPTIONS.seriesDeviceLabels),
+  seriesPortLabels: filled(seriesPortLabels, DEFAULT_OPTIONS.seriesPortLabels),
+});
+
+/** Switch and names of the port, short or long, that the labels of a series give. */
+export function seriesNames(labels: Labels, options: SeriesLabels): { device?: string; ports: string[] } {
+  const { seriesDeviceLabels, seriesPortLabels } = labelOptions(options);
+  const port = labelOf(labels, seriesPortLabels);
+  const device = labelOf(labels, deviceLabels(seriesDeviceLabels, port?.name));
+  return { device: device?.text, ports: seriesPortLabels.flatMap((name) => toText(labels[name]) ?? []) };
+}
+
 const { compare } = new Intl.Collator('en', { numeric: true });
 
 /**
@@ -172,10 +186,7 @@ const { compare } = new Intl.Collator('en', { numeric: true });
  * the columns that no metric gives.
  */
 export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: SeriesOptions): SeriesPorts {
-  const labels = {
-    seriesDeviceLabels: filled(saved.seriesDeviceLabels, DEFAULT_OPTIONS.seriesDeviceLabels),
-    seriesPortLabels: filled(saved.seriesPortLabels, DEFAULT_OPTIONS.seriesPortLabels),
-  };
+  const labels = labelOptions(saved);
   const all = seriesOf(frames);
   const nameOf = columnNames(all);
   const isStopped = stoppedSeries(all);

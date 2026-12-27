@@ -1,6 +1,6 @@
 import { DataFrame, Field, FieldType } from '@grafana/data';
 import { ColumnMapping, ExpectedUp, Issue, Port, Position } from '../types';
-import { isExpected, portState, StateOptions } from './status';
+import { isExpected, poeState, portState, StateOptions } from './status';
 import { toBoolean, toNumber, toText } from './text';
 
 /** Columns of the ports table, each with the other names it is found under (data contract of src/README.md). */
@@ -13,6 +13,8 @@ const COLUMNS: Record<keyof ColumnMapping, readonly string[]> = {
   description: ['description', 'ifAlias', 'port_name'],
   value: ['value'],
   vlan: ['vlan', 'untagged_vlan'],
+  poe_status: ['poe_status', 'pethPsePortDetectionStatus'],
+  lag: ['lag'],
   type: ['type', 'ifType'],
   connector: ['connector', 'ifConnectorPresent'],
   mgmt_only: ['mgmt_only'],
@@ -35,7 +37,7 @@ export interface PortsTable {
 
 export interface TableOptions {
   /** Tables chosen by refId or name. */
-  frames: { ports?: string };
+  frames: { ports?: string; alerts?: string };
   /** Fields to read for the columns that have another name. */
   columns: ColumnMapping;
 }
@@ -62,7 +64,7 @@ const frameLabel = (frame: DataFrame) => frame.name || frame.refId || 'unnamed';
 /** The frame as a table of ports, if it has a port column. A labelled series is not a table. */
 function portsTable(frame: DataFrame, columns: ColumnMapping): PortsTable | undefined {
   const [port] = columnFields(frame, 'port', columns);
-  if (!port || port.labels || findField(frame, 'alertname')) {
+  if (!port || port.labels) {
     return undefined;
   }
   // In the metrics of UnPoller, known by port_id, name is the switch and instance the exporter.
@@ -146,6 +148,7 @@ export function readPorts(
   const [speed, type, connector] = [reader('speed'), reader('type'), reader('connector')];
   const [mgmtOnly, descr] = [reader('mgmt_only'), reader('ifDescr')];
   const [description, vlan] = [reader('description'), reader('vlan')];
+  const [poe, lag] = [reader('poe_status'), reader('lag')];
   const named = columnFields(frame, 'ifDescr', columns)[0] === name;
   const parts = POSITION_PARTS.map((part) => ({ part, read: reader(part) }));
   const number = reader('number');
@@ -185,6 +188,8 @@ export function readPorts(
       mgmtOnly: toBoolean(mgmtOnly(row)),
       description: facts.description,
       vlan: toText(vlan(row)),
+      poe: poeState(poe(row)),
+      lag: toText(lag(row)),
       descr: named ? undefined : toText(descr(row)),
       imposed,
     });

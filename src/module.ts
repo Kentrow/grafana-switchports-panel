@@ -18,6 +18,8 @@ const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
   description: 'Description of the port.',
   value: 'Gives the colour of the port, see Colour fields.',
   vlan: 'Native or access VLAN.',
+  poe_status: 'PoE state, draws the bolt: 3 (deliveringPower) or 4 and 6 (faults) of the PoE MIB.',
+  lag: 'Aggregate that the port belongs to.',
   type: 'ifType or NetBox type: leaves out the virtual interfaces.',
   connector: 'False leaves out an interface whose name gives no place.',
   mgmt_only: 'True for the management port.',
@@ -31,8 +33,8 @@ const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
 
 /** Columns that the panel reads, those of the labelled series included, then the labels of the series. */
 export function columnNames(frames: DataFrame[] = [], options: Partial<SwitchPortsOptions> = {}): string[] {
-  const { portsFrame } = buildModel(frames, { ...DEFAULT_OPTIONS, ...options });
-  const fields = [...(portsFrame ? [portsFrame] : []), ...frames].flatMap((frame) => frame.fields);
+  const { table } = buildModel(frames, { ...DEFAULT_OPTIONS, ...options });
+  const fields = [...(table ? [table.frame] : []), ...frames].flatMap((frame) => frame.fields);
   const labels = frames.flatMap((frame) => frame.fields.flatMap((f) => Object.keys(f.labels ?? {})));
   return [
     ...new Set([
@@ -42,10 +44,10 @@ export function columnNames(frames: DataFrame[] = [], options: Partial<SwitchPor
   ];
 }
 
-/** Tables that the panel can read, by refId or name. */
-const frameKeys = (frames: DataFrame[] = []): string[] => [
-  ...new Set(frames.filter((f) => f.fields.every((x) => !x.labels)).flatMap((f) => f.refId || f.name || [])),
-];
+/** Frames that the panel can read, by refId or name. */
+const frameKeys = (frames: DataFrame[] = []): string[] => [...new Set(frames.flatMap((f) => f.refId || f.name || []))];
+
+const isTable = (frame: DataFrame) => frame.fields.every((field) => !field.labels);
 
 /**
  * Options of a multi-select, typed as addMultiSelect wants them. Its TOption is the type of the value, an array, while
@@ -80,8 +82,28 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
           isClearable: true,
           placeholder: 'auto',
           options: [],
+          getOptions: async ({ data }) => selectable(frameKeys(data.filter(isTable))),
+        },
+      })
+      .addSelect({
+        path: 'frames.alerts',
+        name: 'Alerts frame',
+        description: 'Query or name of the active alerts. Auto: the tables and the series with an alertname.',
+        category: DATA,
+        settings: {
+          allowCustomValue: true,
+          isClearable: true,
+          placeholder: 'auto',
+          options: [],
           getOptions: async ({ data }) => selectable(frameKeys(data)),
         },
+      })
+      .addStringArray({
+        path: 'criticalSeverities',
+        name: 'Critical severities',
+        description: 'Severities of the alerts drawn in red, ignoring case.',
+        category: DATA,
+        defaultValue: DEFAULT_OPTIONS.criticalSeverities,
       })
       .addStringArray({
         path: 'upValues',

@@ -39,9 +39,9 @@ const look = (frames: DataFrame[], config: FieldConfig = THRESHOLDS, options: Pa
     timeZone: 'utc',
   });
   const all = { ...DEFAULT_OPTIONS, ...options };
-  const { devices, portsFrame } = buildModel(data, all);
+  const { devices, table } = buildModel(data, all);
   const ports = devices.flatMap(portsOf);
-  const { looks, keys } = portLooks(ports, portsFrame, all, theme, 'utc');
+  const { looks, keys } = portLooks(ports, table?.frame, all, theme, 'utc');
   return { of: (name: string) => looks.get(ports.find((p) => p.name === name)!) ?? {}, keys };
 };
 

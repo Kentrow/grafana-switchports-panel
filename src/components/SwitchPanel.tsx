@@ -3,6 +3,7 @@ import { css, cx } from '@emotion/css';
 import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import { PanelDataErrorView } from '@grafana/runtime';
 import { useStyles2, useTheme2 } from '@grafana/ui';
+import { dataEnd } from '../data/alerts';
 import { missingColourIssue } from '../layout/issues';
 import { bandGeometry, bandLabels, portSize } from '../layout/geometry';
 import { portsOf } from '../layout/ports';
@@ -32,13 +33,15 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   const theme = useTheme2();
   const styles = useStyles2(getStyles);
   const options = useMemo(() => ({ ...DEFAULT_OPTIONS, ...saved }), [saved]);
-  const model = useMemo(() => buildModel(data.series, options), [data.series, options]);
+  // The alerts that ended before the end of the range are not active.
+  const end = dataEnd(data);
+  const model = useMemo(() => buildModel(data.series, options, end), [data.series, options, end]);
   // Resolved from variables on each render, and compared as a string, so that the looks are only computed on a change.
   const colourKey = resolveList(options.valueFields, replaceVariables).join('\n');
   const { looks, missing } = useMemo(() => {
     const valueFields = colourKey ? colourKey.split('\n') : [];
     const ports = model.devices.flatMap(portsOf);
-    return portLooks(ports, model.portsFrame, { valueFields, columns: options.columns }, theme, timeZone);
+    return portLooks(ports, model.table?.frame, { valueFields, columns: options.columns }, theme, timeZone);
   }, [model, colourKey, options.columns, theme, timeZone]);
   const issues = useMemo(() => [...missing.map(missingColourIssue), ...model.issues], [missing, model.issues]);
   const drawn = useMemo(
@@ -64,7 +67,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   if (data.series.every((frame) => frame.length === 0)) {
     return <PanelDataErrorView panelId={id} fieldConfig={fieldConfig} data={data} />;
   }
-  if (!model.portsFrame) {
+  if (!model.table) {
     return (
       <div className={styles.message} data-testid="switch-empty">
         {model.issues.map((issue) => issue.message).join(' ')}

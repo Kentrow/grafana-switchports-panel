@@ -20,6 +20,17 @@ export type PortState = 'up' | 'down' | 'disabled' | 'fault' | 'expected' | 'abs
 /** Ports that should be up: none, those with a description, or those whose expected column is true. */
 export type ExpectedUp = 'none' | 'description' | 'expected';
 
+/** What the port does with PoE: only what the drawing tells. */
+export type PoeState = 'delivering' | 'fault';
+
+export interface Alert {
+  name: string;
+  severity?: string;
+  critical: boolean;
+  /** Interface that the alert names, when it is not one of the ports drawn. */
+  port?: string;
+}
+
 /** One row of the ports table. */
 export interface Port {
   name: string;
@@ -34,6 +45,11 @@ export interface Port {
   connector?: boolean;
   description?: string;
   vlan?: string;
+  poe?: PoeState;
+  /** Aggregate that the port belongs to. */
+  lag?: string;
+  /** Active alerts, none without them. */
+  alerts?: Alert[];
   /** ifDescr, when it is not the name. */
   descr?: string;
   mgmtOnly?: boolean;
@@ -98,6 +114,7 @@ export type IssueKind =
   | 'missing-frame'
   | 'ignored-frame'
   | 'missing-colour'
+  | 'other-alerts'
   | 'unlabelled-series'
   | 'unmatched-series'
   | 'missing-name'
@@ -124,6 +141,7 @@ export type RowsOption = 'auto' | 1 | 2;
 /** Columns of the ports table that the options can map to another field. */
 export const COLUMN_NAMES = [
   ...['port', 'device', 'status', 'admin_status', 'speed', 'description', 'value', 'vlan'],
+  ...['poe_status', 'lag'],
   ...['type', 'connector', 'mgmt_only', 'expected', 'ifDescr', 'member', 'module', 'number', 'lane'],
 ] as const;
 
@@ -133,7 +151,7 @@ export type ColumnMapping = Partial<Record<(typeof COLUMN_NAMES)[number], string
 /** Options of the panel. Each one comes with the milestone that needs it: see the specification, section 6. */
 export interface SwitchPortsOptions {
   /** Tables to read, by refId or name; found by their columns when empty. */
-  frames: { ports?: string };
+  frames: { ports?: string; alerts?: string };
   /** Status values that mean an active link, compared case-insensitively. */
   upValues: string[];
   /** Status values that mean a fault, such as a port that the switch shut by itself. */
@@ -145,6 +163,8 @@ export interface SwitchPortsOptions {
   columns: ColumnMapping;
   /** Columns that give the colour, in order: each port takes the first one with a value. Empty: the value column. */
   valueFields: string[];
+  /** Severities of the alerts drawn in red, compared case-insensitively. */
+  criticalSeverities: string[];
   naming: Naming;
   rows: RowsOption;
   /** Ports between two gaps; 0 for none. */
@@ -166,6 +186,7 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   seriesPortLabels: ['ifName', 'ifDescr', 'interface', 'port_id'],
   columns: {},
   valueFields: [],
+  criticalSeverities: ['critical'],
   naming: 'auto',
   rows: 'auto',
   portsPerGroup: 12,

@@ -59,3 +59,14 @@ export const missingColourIssue = (name: string): Issue => ({
   level: 'warning',
   message: `No column "${name}" to colour the ports.`,
 });
+
+export function otherAlertsIssue(devices: string[]): Issue[] {
+  if (devices.length === 0) {
+    return [];
+  }
+  const names = [...new Set(devices.map((d) => d || 'no name'))];
+  const where = names.length === 1 ? 'on a switch that is not drawn' : 'on switches that are not drawn';
+  return [
+    { kind: 'other-alerts', level: 'info', message: `${count(devices.length, 'alert')} ${where} (${listed(names)}).` },
+  ];
+}

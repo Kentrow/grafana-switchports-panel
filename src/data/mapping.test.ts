@@ -25,6 +25,8 @@ describe('readPorts', () => {
         descr: undefined,
         description: undefined,
         vlan: undefined,
+        poe: undefined,
+        lag: undefined,
         imposed: {},
       },
     ]);
@@ -170,11 +172,6 @@ describe('findPortsTable', () => {
     expect(table?.frame).toBe(ports);
     expect(issues).toMatchObject([{ kind: 'missing-frame', level: 'warning' }]);
     expect(issues[0].message).toContain('"Z"');
-  });
-
-  it('leaves the alerts table out', () => {
-    const alerts = csvToFrame('alertname,port\nLinkDown,Gi1/0/1\n', 'B');
-    expect(find([alerts, ports])).toMatchObject({ table: { frame: ports }, issues: [] });
   });
 
   it('finds the port under the name given in the options', () => {

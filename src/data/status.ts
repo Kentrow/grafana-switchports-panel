@@ -1,4 +1,4 @@
-import { ExpectedUp, PortState } from '../types';
+import { ExpectedUp, PoeState, PortState } from '../types';
 import { toText } from './text';
 
 /** Values of the status and of the admin status of a port, as the data gives them. */
@@ -59,4 +59,13 @@ export function isExpected(
   { name, description, expected }: { name: string; description?: string; expected?: boolean }
 ): boolean {
   return option === 'description' ? isDescribed(description, name) : option === 'expected' && expected === true;
+}
+
+/** pethPsePortDetectionStatus (RFC 3621): 3 delivers power, 4 and 6 are faults. The others tell nothing to draw. */
+const POE_DELIVERING = new Set(['3', 'deliveringpower', 'delivering', 'true']);
+const POE_FAULT = new Set(['4', 'fault', '6', 'otherfault']);
+
+export function poeState(raw: unknown): PoeState | undefined {
+  const value = normalize(raw);
+  return POE_DELIVERING.has(value) ? 'delivering' : POE_FAULT.has(value) ? 'fault' : undefined;
 }

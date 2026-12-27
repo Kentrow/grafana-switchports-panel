@@ -1,30 +1,60 @@
 import { DataFrame } from '@grafana/data';
+import { AlertOptions, assignAlerts, isAlertsFrame, readAlerts } from './data/alerts';
 import { joinSeries, seriesTable } from './data/join';
-import { findPortsTable, noPortsIssue, readPorts, ReadOptions, TableOptions } from './data/mapping';
+import { findPortsTable, noPortsIssue, PortsTable, readPorts, ReadOptions } from './data/mapping';
 import { readSeries, SeriesOptions } from './data/series';
-import { Placement, placePorts, PlaceOptions } from './layout/place';
+import { otherAlertsIssue } from './layout/issues';
+import { placePorts, PlaceOptions } from './layout/place';
+import { portsOf } from './layout/ports';
+import { Alert, DeviceLayout, Issue } from './types';
 
-export type ModelOptions = TableOptions & ReadOptions & SeriesOptions & PlaceOptions;
+export type ModelOptions = AlertOptions & ReadOptions & SeriesOptions & PlaceOptions;
 
-export interface SwitchModel extends Placement {
-  /** Table the ports were read from, with the columns of the labelled series. */
-  portsFrame?: DataFrame;
+export interface SwitchDevice extends DeviceLayout {
+  /** Alerts of the switch itself, and of its interfaces that are not drawn. */
+  alerts: Alert[];
 }
 
-/** Data frames to front panels: reading of the table and of the series, then placement. Pure, memoized by the panel. */
-export function buildModel(frames: DataFrame[], options: ModelOptions): SwitchModel {
-  const found = findPortsTable(frames, options);
-  const series = readSeries(frames, options);
+export interface SwitchModel {
+  devices: SwitchDevice[];
+  issues: Issue[];
+  /** Table the ports were read from, with the columns of the labelled series. */
+  table?: PortsTable;
+}
+
+/**
+ * Data frames to front panels: reading of the table, of the series and of the alerts, then placement. `end` is that of
+ * the time range, in ms. Pure, memoized by the panel.
+ */
+export function buildModel(frames: DataFrame[], options: ModelOptions, end?: number): SwitchModel {
+  const isAlerts = (frame: DataFrame) => isAlertsFrame(frame, options.frames.alerts);
+  const portFrames = frames.filter((frame) => !isAlerts(frame));
+  const found = findPortsTable(portFrames, options);
+  const series = readSeries(portFrames, options);
   const issues = [...found.issues, ...series.issues];
   if (!found.table && series.ports.length === 0) {
     return { devices: [], issues: [noPortsIssue(), ...issues] };
   }
   const joined = found.table ? joinSeries(found.table, series) : { table: seriesTable(series), issues: [] };
   const read = readPorts(joined.table, options);
-  const placement = placePorts(read.ports, options);
+  const alerts = assignAlerts(read.ports, readAlerts(frames.filter(isAlerts), options, end));
+  const placement = placePorts(alerts.ports, options);
+  const drawn = new Set(placement.devices.flatMap(portsOf));
+  const notDrawn = alerts.ports.filter((port) => port.alerts && !drawn.has(port));
   return {
-    devices: placement.devices,
-    issues: [...issues, ...joined.issues, ...read.issues, ...placement.issues],
-    portsFrame: joined.table.frame,
+    devices: placement.devices.map((layout) => ({
+      ...layout,
+      alerts: [
+        ...(alerts.devices.get(layout.device) ?? []),
+        ...notDrawn
+          .filter((port) => port.device === layout.device)
+          .flatMap((port) => port.alerts?.map((alert) => ({ ...alert, port: port.name })) ?? []),
+      ],
+    })),
+    issues: [
+      ...[...issues, ...joined.issues, ...read.issues, ...placement.issues],
+      ...otherAlertsIssue(alerts.others.map((alert) => alert.device ?? '')),
+    ],
+    table: joined.table,
   };
 }

@@ -1,5 +1,5 @@
 import { DEFAULT_OPTIONS } from '../types';
-import { isDescribed, portState, StateFacts } from './status';
+import { isDescribed, poeState, portState, StateFacts } from './status';
 
 const state = (facts: StateFacts) => portState(facts, DEFAULT_OPTIONS);
 
@@ -73,5 +73,13 @@ describe('isDescribed', () => {
         isDescribed(d, 'Gi1/0/1')
       )
     ).toEqual([...[true, true], ...[false, false, false, false, false]]);
+  });
+});
+
+describe('poeState', () => {
+  it('tells a port that delivers power, and one in fault, from the values of the PoE MIB', () => {
+    expect([3, '3', 'deliveringPower', 'delivering', true].map(poeState)).toEqual(Array(5).fill('delivering'));
+    expect([4, 6, 'fault', 'otherFault'].map(poeState)).toEqual(Array(4).fill('fault'));
+    expect([1, 2, 5, 'searching', 'disabled', false, null, ''].map(poeState)).toEqual(Array(8).fill(undefined));
   });
 });

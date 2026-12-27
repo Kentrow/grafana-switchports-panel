@@ -1,7 +1,7 @@
 import { buildModel } from './model';
 import { portsOf } from './layout/ports';
 import { describeLayout } from './testing/describe';
-import { loadFixture } from './testing/fixtures';
+import { csvToFrame, loadFixture } from './testing/fixtures';
 import { series } from './testing/series';
 import { DEFAULT_OPTIONS, DeviceLayout, SwitchPortsOptions } from './types';
 
@@ -104,5 +104,38 @@ describe('labelled series', () => {
     expect(['swp1', 'swp2', 'swp29s0', 'swp29s1', 'swp31', 'swp32'].map((n) => states.get(n))).toEqual([
       ...['down', 'up', 'down', 'up', 'disabled', 'down'],
     ]);
+  });
+});
+
+describe('alerts', () => {
+  const table = csvToFrame('device,port,status\nsw-01,Gi1/0/1,up\nsw-01,Gi1/0/2,down\nsw-01,Po1,up\n', 'A');
+  const alerts = csvToFrame(
+    'alertname,device,port\nLinkDown,sw-01,Gi1/0/2\nLagDown,sw-01,Po1\nReboot,sw-01,\nOther,sw-09,Gi1/0/1\n',
+    'B'
+  );
+
+  it('leaves the state of the port as it is', () => {
+    const [device] = buildModel([table, alerts], DEFAULT_OPTIONS).devices;
+    const port = portsOf(device).find((p) => p.name === 'Gi1/0/2');
+    expect(port).toMatchObject({ state: 'down', alerts: [{ name: 'LinkDown' }] });
+  });
+
+  it('counts on the switch the alerts of what is not drawn, and tells those of the other switches', () => {
+    const { devices, issues } = buildModel([table, alerts], DEFAULT_OPTIONS);
+    expect(devices[0].alerts.map((a) => [a.name, a.port])).toEqual([
+      ['Reboot', undefined],
+      ['LagDown', 'Po1'],
+    ]);
+    expect(issues.filter((i) => i.kind === 'other-alerts')).toEqual([
+      { kind: 'other-alerts', level: 'info', message: '1 alert on a switch that is not drawn (sw-09).' },
+    ]);
+  });
+
+  it('does not make ports, nor problems, of the series of the alerts', () => {
+    const labels = { alertname: 'Reboot', alertstate: 'firing', instance: 'sw-01' };
+    const { devices, issues } = buildModel([table, series('ALERTS', labels, 1)], DEFAULT_OPTIONS);
+    expect(portsOf(devices[0])).toHaveLength(2);
+    expect(devices[0].alerts).toHaveLength(1);
+    expect(issues.map((i) => i.kind)).toEqual(['virtual']);
   });
 });
