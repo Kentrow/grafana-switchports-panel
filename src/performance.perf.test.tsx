@@ -43,6 +43,12 @@ function largeSeries(): DataFrame[] {
   );
 }
 
+/** An alert on the first port of each switch, and the ports coloured by their speed: all that a refresh can draw. */
+const alerts = loadFixture('large')[0]
+  .fields[0].values.filter((_, row) => row % 52 === 0)
+  .map((instance) => series('ALERTS', { alertname: 'LinkDown', instance, ifName: 'Gi1/0/1', severity: 'critical' }, 1));
+const COLOURED = { valueFields: ['speed'] };
+
 describe.each([
   ['large.csv', loadFixture('large'), 1],
   ['large.csv as labelled series', largeSeries(), 4992],
@@ -56,12 +62,21 @@ describe.each([
   });
 
   it('is drawn in less than 100 ms on a refresh', () => {
-    const { rerender } = render(<SwitchPanel {...panelProps(frames)} />);
+    const all = [...frames, ...alerts];
+    const { rerender } = render(<SwitchPanel {...panelProps(all, COLOURED)} />);
     // New data, as on a dashboard refresh: everything is laid out and drawn again.
     const time = best(() =>
-      rerender(<SwitchPanel {...panelProps(frames.map((f) => ({ ...f, fields: [...f.fields] })))} />)
+      rerender(
+        <SwitchPanel
+          {...panelProps(
+            all.map((f) => ({ ...f, fields: [...f.fields] })),
+            COLOURED
+          )}
+        />
+      )
     );
     expect(document.querySelectorAll('[data-port]')).toHaveLength(1248);
+    expect(document.querySelectorAll('[data-mark="alert"]')).toHaveLength(24);
     expect(time).toBeLessThan(100);
   });
 
