@@ -199,12 +199,19 @@ export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: 
   const used = new Set<string>();
   const ports = [...found.values()].map(({ device, port, label, series }): SeriesPort => {
     const cells = new Map<string, unknown>();
+    // The labels of the latest series first: an older one may have a description that was removed or changed.
     const latest = [...series.values()].sort((a, b) => b.time - a.time);
     for (const name of labelNames) {
-      const text = name === label ? undefined : latest.map((s) => toText(s.labels[name])).find((t) => t !== undefined);
-      if (text !== undefined) {
-        cells.set(name, text);
-        used.add(name);
+      if (name === label) {
+        continue;
+      }
+      for (const { labels } of latest) {
+        const text = toText(labels[name]);
+        if (text !== undefined) {
+          cells.set(name, text);
+          used.add(name);
+          break;
+        }
       }
     }
     for (const { name } of columns) {
@@ -216,7 +223,7 @@ export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: 
     return { device, port, cells };
   });
   return {
-    ports: ports.sort((a, b) => compare(a.device, b.device) || compare(a.port, b.port)),
+    ports: ports.sort((a, b) => (a.device === b.device ? compare(a.port, b.port) : compare(a.device, b.device))),
     columns: [...labelNames.filter((n) => used.has(n)).map(labelColumn), ...columns],
     issues: unlabelledIssue(unlabelled, labels),
   };

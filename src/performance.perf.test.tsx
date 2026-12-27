@@ -1,8 +1,10 @@
 import React from 'react';
+import { DataFrame } from '@grafana/data';
 import { render } from '@testing-library/react';
 import { SwitchPanel } from './components/SwitchPanel';
 import { buildModel } from './model';
 import { loadFixture } from './testing/fixtures';
+import { series } from './testing/series';
 import { panelProps } from './testing/panel';
 import { DEFAULT_OPTIONS } from './types';
 
@@ -21,10 +23,32 @@ const best = (run: () => void) => {
   );
 };
 
-describe('large.csv', () => {
-  const frames = loadFixture('large');
+/** The ports of large.csv as snmp_exporter gives them: a series per port for each of the four metrics of the recipe. */
+function largeSeries(): DataFrame[] {
+  const [table] = loadFixture('large');
+  const column = (name: string) => table.fields.find((f) => f.name === name)!.values;
+  const [device, port, status, admin, speed] = ['device', 'port', 'status', 'admin_status', 'speed'].map(column);
+  const metrics: Array<[string, (row: number) => number]> = [
+    ['ifOperStatus', (row) => (status[row] === 'up' ? 1 : 2)],
+    ['ifAdminStatus', (row) => (admin[row] === 'up' ? 1 : 2)],
+    ['ifHighSpeed', (row) => speed[row] ?? 0],
+    ['ifConnectorPresent', () => 1],
+  ];
+  return metrics.flatMap(([metric, value], q) =>
+    Array.from({ length: table.length }, (_, row) => {
+      const more = { ifIndex: String(row), ifDescr: `Interface ${port[row]}`, ifAlias: `Desk ${row}`, job: 'snmp' };
+      const labels = { instance: device[row], ifName: port[row], ...more };
+      return series(metric, labels, value(row), { refId: String.fromCharCode(65 + q) });
+    })
+  );
+}
 
+describe.each([
+  ['large.csv', loadFixture('large'), 1],
+  ['large.csv as labelled series', largeSeries(), 4992],
+])('%s', (_, frames, count) => {
   it('is read and laid out in less than 30 ms', () => {
+    expect(frames).toHaveLength(count);
     const { devices, issues } = buildModel(frames, DEFAULT_OPTIONS);
     expect(devices).toHaveLength(24);
     expect(issues).toEqual([]);
