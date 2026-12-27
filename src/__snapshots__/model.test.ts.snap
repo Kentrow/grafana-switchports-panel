@@ -1,0 +1,123 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`fixtures breakout 1`] = `
+"nx-os
+  management: mgmt0
+  band: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 49:####      51      53
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 50:####      52      54
+eos
+  management: Management1
+  band: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 49:####      51      53
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 50:####      52      54
+junos
+  management: em0
+  band member 0: copper, cage
+     0  2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 | 48:####      50      52
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 49:####      51      53
+aos-cx
+  management: mgmt
+  band member 1: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 49+4 51+4
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 50+4 52+4
+cumulus
+  management: eth0
+  band: copper
+          1       3       5       7       9      11      13      15      17      19      21      23      25      27 29:#### 31:####
+          2       4       6       8      10      12      14      16      18      20      22      24      26      28 30:#### 32:####
+info: [shared] aos-cx: 16 interfaces at the place of another one, which is drawn (1/1/49:1, 1/1/49:2, 1/1/49:3, 1/1/49:4, 1/1/50:1 and 11 more).
+info: [virtual] cumulus: 4 interfaces without a port, not drawn (lo, bridge, bond1, peerlink.4094)."
+`;
+
+exports[`fixtures chassis 1`] = `
+"sw-core-01
+  management: mgmt0
+  band module 1: copper
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48
+  band module 2: copper
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48
+  band module 3: copper
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48
+  band module 4: copper
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48
+sw-core-02
+  band module 1: copper
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48
+  band module 2: copper
+    1 2 3 4
+  band module 3: copper
+    1 2 3 4
+  band module 4: copper
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48"
+`;
+
+exports[`fixtures noise 1`] = `
+"sw-noise-01
+  band member 1: copper, cage
+     1  3  5  .  . 11 13 15 17 19 21 23 | 1
+     2  4  6  .  . 12 14 16 18 20 22 24 | 2
+  unplaced: Uplink to core, Gi1/2/3/4/5
+warning: [duplicate] sw-noise-01: 1 interface given by more than one row, the first one is drawn (Gi1/0/12).
+warning: [unplaced] sw-noise-01: 2 interfaces whose name gives no position, drawn under Unplaced (Uplink to core, Gi1/2/3/4/5).
+info: [virtual] sw-noise-01: 9 interfaces without a port, not drawn (Vlan1, Vl10, Loopback0, Port-channel1, Po2 and 4 more)."
+`;
+
+exports[`fixtures quick-start 1`] = `
+"sw-hq-01
+  band member 1: copper, cage
+    1 2 3 4 | 1"
+`;
+
+exports[`fixtures restarted-numbers 1`] = `
+"catalyst-3560
+  band: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 1 3
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 2 4
+catalyst-2960s
+  band member 1: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 1
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 2
+mikrotik
+  band: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 | 1 3
+     2  4  6  8 10 12 14 16 18 20 22 24 | 2 4"
+`;
+
+exports[`fixtures shared-cages 1`] = `
+"sw-access-01
+  band member 1: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 | 1+2 3+1   5   7
+     2  4  6  8 10 12 14 16 18 20 22 24 | 2+2 4+1   6   8
+info: [shared] sw-access-01: 6 interfaces at the place of another one, which is drawn (Fo1/1/1, Gi1/1/1, Fo1/1/2, Te1/1/2, Gi1/1/3 and 1 more)."
+`;
+
+exports[`fixtures stack 1`] = `
+"sw-stack-01
+  management: Gi0/0
+  band member 1: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 1 3
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 2 4
+  band member 2: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 1 3
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 2 4
+  band member 3: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 1 3
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 2 4
+info: [virtual] sw-stack-01: 5 interfaces without a port, not drawn (Vl1, Vl10, Po1, StackPort1, StackSub-St1-1)."
+`;
+
+exports[`fixtures zero-based 1`] = `
+"ex-access-01
+  management: me0
+  band member 0: copper, cage
+     0  2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 | 0 2
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 1 3
+info: [virtual] ex-access-01: 51 interfaces without a port, not drawn (ge-0/0/0.0, ge-0/0/1.0, ge-0/0/2.0, ge-0/0/3.0, ge-0/0/4.0 and 46 more)."
+`;
