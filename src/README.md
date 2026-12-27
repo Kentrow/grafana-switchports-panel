@@ -117,7 +117,7 @@ options.
 | `device`                             | `instance`, `host`                          | Switch; without it, all the rows are one switch                             |
 | `status`                             | `ifOperStatus`                              | State of the link                                                           |
 | `admin_status`                       | `ifAdminStatus`, `enabled`                  | What the administrator wants                                                |
-| `speed`                              | `ifHighSpeed`                               | Mbit/s; the fastest interface of a cage is drawn                            |
+| `speed`                              | `ifHighSpeed`, `ifSpeed`                    | Mbit/s, or bit/s for `ifSpeed`; the fastest interface of a cage is drawn    |
 | `description`                        | `ifAlias`, `port_name`                      | In the card; also tells the ports that should be up, see **Expected up**    |
 | `value`                              |                                             | Gives the colour, see [Colours](#colours)                                   |
 | `vlan`                               | `untagged_vlan`                             | Native or access VLAN                                                       |

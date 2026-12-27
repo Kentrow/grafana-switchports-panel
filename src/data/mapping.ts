@@ -9,7 +9,7 @@ const COLUMNS: Record<keyof ColumnMapping, readonly string[]> = {
   device: ['device', 'instance', 'host'],
   status: ['status', 'ifOperStatus'],
   admin_status: ['admin_status', 'ifAdminStatus', 'enabled'],
-  speed: ['speed', 'ifHighSpeed'],
+  speed: ['speed', 'ifHighSpeed', 'ifSpeed'],
   description: ['description', 'ifAlias', 'port_name'],
   value: ['value'],
   vlan: ['vlan', 'untagged_vlan'],
@@ -114,6 +114,26 @@ export function columnReader(frame: DataFrame, column: Column, columns: ColumnMa
   return (row) => fields.find((field) => toText(field.values[row]) !== undefined)?.values[row];
 }
 
+/** ifSpeed of a port faster than this gauge of 32 bits can tell (RFC 2863). */
+const IF_SPEED_MAX = 4294967295;
+
+/** Reads the speed in Mbit/s. IF-MIB gives ifHighSpeed in Mbit/s and ifSpeed in bit/s, as Zabbix and LibreNMS do. */
+function speedReader(frame: DataFrame, columns: ColumnMapping): (row: number) => number | undefined {
+  const fields = columnFields(frame, 'speed', columns).map(({ name, values }) => ({
+    values,
+    inBits: name.toLowerCase() === 'ifspeed',
+  }));
+  return (row) => {
+    for (const { values, inBits } of fields) {
+      const speed = toNumber(values[row]);
+      if (speed !== undefined && !(inBits && speed === IF_SPEED_MAX)) {
+        return inBits ? speed / 1e6 : speed;
+      }
+    }
+    return undefined;
+  };
+}
+
 /** 0 is no aggregate: IEEE8023-LAG-MIB gives it to the ports that are in none. */
 const aggregate = (raw: unknown) => (toNumber(raw) === 0 ? undefined : toText(raw));
 
@@ -144,7 +164,8 @@ export function readPorts(
   const { columns } = options;
   const reader = (column: Column) => columnReader(frame, column, columns);
   const [status, admin, expected] = [reader('status'), reader('admin_status'), reader('expected')];
-  const [speed, type, connector] = [reader('speed'), reader('type'), reader('connector')];
+  const [type, connector] = [reader('type'), reader('connector')];
+  const speed = speedReader(frame, columns);
   const [mgmtOnly, descr] = [reader('mgmt_only'), reader('ifDescr')];
   const [description, vlan] = [reader('description'), reader('vlan')];
   const [poe, lag, model] = [reader('poe_status'), reader('lag'), reader('model')];
@@ -181,7 +202,7 @@ export function readPorts(
         { status: status(row), admin: admin(row), expected: isExpected(options.expectedUp, facts) },
         options
       ),
-      speed: toNumber(speed(row)),
+      speed: speed(row),
       type: toText(type(row)),
       connector: toBoolean(connector(row)),
       mgmtOnly: toBoolean(mgmtOnly(row)),

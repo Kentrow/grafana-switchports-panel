@@ -125,6 +125,22 @@ describe('readPorts with several fields for a column', () => {
   });
 });
 
+describe('speed of the ports', () => {
+  it('reads ifSpeed in bit/s, as IF-MIB, Zabbix and LibreNMS give it', () => {
+    const { ports } = read('port,ifSpeed\n1,1000000000\n2,100000000\n3,0\n4,\n');
+    expect(ports.map((p) => p.speed)).toEqual([1000, 100, 0, undefined]);
+  });
+
+  it('prefers ifHighSpeed, since ifSpeed stops at 4.29 Gbit/s', () => {
+    const { ports } = read('port,ifSpeed,ifHighSpeed\n1,4294967295,10000\n2,4294967295,\n');
+    expect(ports.map((p) => p.speed)).toEqual([10000, undefined]);
+  });
+
+  it('keeps the unit of ifSpeed when the options choose it', () => {
+    expect(read('port,speed,ifSpeed\n1,7,1000000000\n', { columns: { speed: 'ifSpeed' } }).ports[0].speed).toBe(1000);
+  });
+});
+
 describe('readPorts of a table with a time', () => {
   it('keeps the latest row of each port of each switch', () => {
     const { ports } = read(

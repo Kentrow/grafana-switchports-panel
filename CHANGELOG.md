@@ -41,3 +41,4 @@
 - NetBox recipe, with an example dashboard to import: the ports, their type and their VLAN from NetBox, their state from
   Prometheus, and the members of a stack drawn as one switch.
 - The card no longer repeats the name of a port as its full name.
+- A column `ifSpeed`, in bit/s, gives the speed of the ports.

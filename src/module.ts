@@ -15,7 +15,7 @@ const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
   device: 'Switch of the port.',
   status: 'Operational status.',
   admin_status: 'What the administrator wants: down for a disabled port.',
-  speed: 'Negotiated speed, in Mbit/s.',
+  speed: 'Negotiated speed, in Mbit/s, or in bit/s when the field is ifSpeed.',
   description: 'Description of the port.',
   value: 'Gives the colour of the port, see Colour fields.',
   vlan: 'Native or access VLAN.',
