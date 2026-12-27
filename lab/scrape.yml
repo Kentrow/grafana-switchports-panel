@@ -1,0 +1,17 @@
+# Scrape job of the lab, loaded by dev/prometheus.yml. The addresses are those of the topology files.
+scrape_configs:
+  - job_name: snmp-lab
+    metrics_path: /snmp
+    params:
+      auth: [public_v2]
+      module: [if_mib]
+    static_configs:
+      - targets: [10.97.60.11]
+        labels: { instance: leaf }
+      - targets: [10.97.60.12]
+        labels: { instance: spine }
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - target_label: __address__
+        replacement: snmp-exporter:9116

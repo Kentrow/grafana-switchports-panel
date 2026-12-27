@@ -5,6 +5,10 @@ global:
 rule_files:
   - /etc/prometheus/rules.yml
 
+# The switches of lab/, when docker-compose.lab.yaml mounts their job.
+scrape_config_files:
+  - /etc/prometheus/scrape/*.yml
+
 scrape_configs:
   - job_name: snmp
     # The exporter speaks for the devices: their instance label is kept, not replaced by the exporter address.

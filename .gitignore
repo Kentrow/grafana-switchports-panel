@@ -57,3 +57,6 @@ __pycache__/
 
 # Raw captures of real devices, before their anonymisation
 /captures/
+
+# State of the containerlab nodes
+/lab/clab-*/

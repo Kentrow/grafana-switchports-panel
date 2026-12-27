@@ -1,0 +1,30 @@
+# Two Nokia SR Linux switches, a leaf of 48 ports and 10 cages and a spine of 34 cages, in most of the states a port
+# can be in: see README.md. SR Linux is public, free, and runs natively on x86-64 and on arm64.
+name: switchports
+
+mgmt:
+  network: switchports-lab
+  ipv4-subnet: 10.97.60.0/24
+
+topology:
+  kinds:
+    nokia_srlinux:
+      image: ${SRLINUX_IMAGE:=ghcr.io/nokia/srlinux:26.7.2}
+  nodes:
+    leaf:
+      kind: nokia_srlinux
+      type: ixr-d2l
+      mgmt-ipv4: 10.97.60.11
+      startup-config: configs/leaf.cfg
+    spine:
+      kind: nokia_srlinux
+      type: ixr-d3l
+      mgmt-ipv4: 10.97.60.12
+      startup-config: configs/spine.cfg
+  links:
+    # An aggregate of two cages.
+    - endpoints: ['leaf:e1-51', 'spine:e1-1']
+    - endpoints: ['leaf:e1-52', 'spine:e1-2']
+    # Two lanes of a cage broken out, on two ports of the same switch.
+    - endpoints: ['leaf:e1-49-1', 'leaf:e1-1']
+    - endpoints: ['leaf:e1-49-2', 'leaf:e1-2']

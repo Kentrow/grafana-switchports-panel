@@ -1,0 +1,16 @@
+# Adds the switches of lab/ to the dev stack: snmp_exporter, on the network of the lab, and its scrape job. The lab must
+# run, since containerlab creates the network. See lab/README.md.
+services:
+  prometheus:
+    volumes:
+      - ./lab/scrape.yml:/etc/prometheus/scrape/lab.yml:ro
+
+  snmp-exporter:
+    image: prom/snmp-exporter:v0.31.0
+    container_name: switchports-snmp-exporter
+    networks: [default, lab]
+
+networks:
+  lab:
+    name: switchports-lab
+    external: true
