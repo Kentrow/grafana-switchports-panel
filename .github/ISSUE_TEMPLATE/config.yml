@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: User documentation
+    url: https://grafana.com/grafana/plugins/kentrow-switchports-panel/
+    about: Data contract, interface names, options, recipes, troubleshooting.
+  - name: Report a security vulnerability
+    url: https://github.com/Kentrow/grafana-switchports-panel/security/advisories/new
+    about: Privately, not in a public issue.

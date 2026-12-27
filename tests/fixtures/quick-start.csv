@@ -1,0 +1,6 @@
+device,port,status,admin_status,speed,description,vlan,value
+sw-hq-01,Gi1/0/1,up,up,1000,Reception,10,12
+sw-hq-01,Gi1/0/2,down,up,,,10,
+sw-hq-01,Gi1/0/3,down,down,,Spare,,
+sw-hq-01,Gi1/0/4,up,up,1000,Access point floor 1,20,64
+sw-hq-01,Te1/1/1,up,up,10000,Uplink sw-core-01,trunk,81

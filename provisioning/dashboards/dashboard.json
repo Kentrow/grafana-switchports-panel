@@ -1,0 +1,79 @@
+{
+  "uid": "switch-ports-e2e",
+  "title": "Switch ports e2e",
+  "tags": [
+    "switch-ports"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "kentrow-switchports-panel",
+      "title": "Quick start",
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "trlxrdZVk"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "quick-start",
+          "scenarioId": "csv_content",
+          "csvContent": "device,port,status,admin_status,speed,description,vlan,value\nsw-hq-01,Gi1/0/1,up,up,1000,Reception,10,12\nsw-hq-01,Gi1/0/2,down,up,,,10,\nsw-hq-01,Gi1/0/3,down,down,,Spare,,\nsw-hq-01,Gi1/0/4,up,up,1000,Access point floor 1,20,64\nsw-hq-01,Te1/1/1,up,up,10000,Uplink sw-core-01,trunk,81\n"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "kentrow-switchports-panel",
+      "title": "No data",
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "trlxrdZVk"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "A",
+          "scenarioId": "no_data_points"
+        }
+      ],
+      "options": {},
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
+    }
+  ]
+}

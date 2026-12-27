@@ -1,0 +1,34 @@
+# Switch ports panel for Grafana
+
+[![CI](https://github.com/Kentrow/grafana-switchports-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/Kentrow/grafana-switchports-panel/actions/workflows/ci.yml)
+[![License](https://img.shields.io/github/license/Kentrow/grafana-switchports-panel)](LICENSE)
+
+The front panel of your switches, port by port, laid out from the interface names and coloured by link state or by any
+metric. Data comes from any source that returns a table or labelled series.
+
+**Work in progress**: the panel does not draw the ports yet.
+
+**[User documentation](src/README.md)**: it is also the page of the plugin in the Grafana catalog.
+
+## Try it locally
+
+Requirements: Node.js 24.5 or later, and Docker.
+
+```bash
+npm install
+npm run build
+docker compose up
+```
+
+Then open <http://localhost:3000> (anonymous access, no login) and the dashboards tagged `switch-ports`. Everything
+comes from TestData and from the Prometheus and exporter containers of `docker-compose.yaml`: no account, no external
+service.
+
+## Feedback and contributing
+
+Bugs and ideas are welcome in the [issues](https://github.com/Kentrow/grafana-switchports-panel/issues). To work on
+the code, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+[Apache 2.0](LICENSE)

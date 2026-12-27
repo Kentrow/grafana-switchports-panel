@@ -1,0 +1,9 @@
+groups:
+  - name: switch-ports
+    rules:
+      - alert: UplinkDown
+        expr: ifOperStatus{ifAlias=~"Uplink.*"} != 1
+        labels:
+          severity: critical
+        annotations:
+          summary: Uplink {{ $labels.ifName }} of {{ $labels.instance }} down
