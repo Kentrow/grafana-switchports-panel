@@ -2,7 +2,7 @@ import { DataFrame } from '@grafana/data';
 import { csvToFrame } from '../testing/fixtures';
 import { series } from '../testing/series';
 import { DEFAULT_OPTIONS, SwitchPortsOptions } from '../types';
-import { findPortsTable, readPorts, toBoolean } from './mapping';
+import { findPortsTable, readPorts } from './mapping';
 
 const find = (frames: DataFrame[], options: Partial<SwitchPortsOptions> = {}) =>
   findPortsTable(frames, { ...DEFAULT_OPTIONS, ...options });
@@ -80,12 +80,25 @@ describe('readPorts', () => {
   });
 });
 
-describe('toBoolean', () => {
-  it('reads the SNMP truth value 2 as false', () => {
-    expect([1, 2, '1', '2', 'true', 'false', true, false, null, 'maybe'].map(toBoolean)).toEqual([
-      ...[true, false, true, false, true, false, true, false],
-      ...[undefined, undefined],
-    ]);
+describe('state of the ports', () => {
+  const states = (csv: string, options: Partial<SwitchPortsOptions> = {}) =>
+    read(csv, options).ports.map((p) => p.state);
+
+  it('reads what the administrator wants, under the names of IF-MIB and of NetBox', () => {
+    expect(states('port,status,admin_status\n1,2,2\n2,2,1\n')).toEqual(['disabled', 'down']);
+    expect(states('port,ifOperStatus,ifAdminStatus\n1,2,2\n2,2,1\n')).toEqual(['disabled', 'down']);
+    expect(states('port,status,enabled\n1,2,false\n2,2,true\n')).toEqual(['disabled', 'down']);
+  });
+
+  it('has no red for a port without link, unless the options ask for it', () => {
+    const csv = 'port,status,ifAlias,expected\n1,2,NAS,false\n2,2,,true\n3,2,,\n';
+    expect(states(csv)).toEqual(['down', 'down', 'down']);
+    expect(states(csv, { expectedUp: 'description' })).toEqual(['expected', 'down', 'down']);
+    expect(states(csv, { expectedUp: 'expected' })).toEqual(['down', 'expected', 'down']);
+  });
+
+  it('reads the fault values of the options', () => {
+    expect(states('port,status\n1,blocked\n', { faultValues: ['blocked'] })).toEqual(['fault']);
   });
 });
 

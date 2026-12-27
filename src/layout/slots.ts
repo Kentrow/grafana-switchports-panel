@@ -1,4 +1,4 @@
-import { Block, Media, Port, Position, Slot } from '../types';
+import { Block, Media, Port, PortState, Position, Slot } from '../types';
 
 /** A port with its position, both from its name and from the data. */
 export interface Placed {
@@ -19,9 +19,11 @@ export const MAX_SLOTS = 128;
 
 const LANE_COUNTS = [2, 4, 8];
 
-const rank = (p: Port) => (p.state === 'up' ? 1 : 0);
+/** States that no neighbour may hide, the most telling first. */
+const TELLING: PortState[] = ['up', 'fault', 'expected'];
+const rank = ({ state }: Port) => (TELLING.includes(state) ? TELLING.length - TELLING.indexOf(state) : 0);
 
-/** The interface to draw first: the one that is up, else the fastest. The name makes the order of the rows neutral. */
+/** The interface to draw first: the one that is up, else in trouble, else the fastest. The name makes the order of the rows neutral. */
 const byImportance = (a: Port, b: Port) =>
   rank(b) - rank(a) || (b.speed ?? 0) - (a.speed ?? 0) || (a.name < b.name ? -1 : 1);
 
@@ -45,9 +47,12 @@ function slotContent(items: Placed[], firstLane: number, notes: SlotNotes) {
     return { kind: 'port' as const, ...pick(items, notes) };
   }
   // Aruba CX lists a port and its lanes together whatever its mode, and Nokia SR Linux leaves a port up, without speed,
-  // once broken out: the lanes count when one of them is up, or when only they have a speed.
+  // once broken out: the lanes count when one of them tells something that the port does not, or when only they have a
+  // speed.
   const hasSpeed = (i: Placed) => (i.port.speed ?? 0) > 0;
-  const brokenOut = lanes.some((i) => i.port.state === 'up') || (lanes.some(hasSpeed) && !whole.some(hasSpeed));
+  const wholeIsUp = whole.some((i) => i.port.state === 'up');
+  const telling = lanes.some(({ port: { state } }) => (state === 'expected' ? !wholeIsUp : TELLING.includes(state)));
+  const brokenOut = telling || (lanes.some(hasSpeed) && !whole.some(hasSpeed));
   if (whole.length > 0 && !brokenOut) {
     const { port, shared } = pick(whole, notes);
     const others = lanes.map((i) => i.port);

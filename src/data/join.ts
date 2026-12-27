@@ -1,7 +1,8 @@
 import { Field, FieldType } from '@grafana/data';
 import { Issue } from '../types';
-import { findField, PortsTable, toText } from './mapping';
+import { findField, PortsTable } from './mapping';
 import { SeriesPort, SeriesPorts } from './series';
+import { toText } from './text';
 
 const textField = (name: string, values: unknown[]): Field => ({ name, type: FieldType.string, config: {}, values });
 

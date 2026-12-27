@@ -6,16 +6,20 @@ import { COLUMN_NAMES, ColumnMapping, DEFAULT_OPTIONS, SwitchPortsOptions } from
 const DATA = ['Data'];
 const COLUMNS = ['Columns'];
 const LAYOUT = ['Layout'];
+const DISPLAY = ['Display'];
 const INTERACTIONS = ['Interactions'];
 
 const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
   port: 'Name of the interface, which gives its place.',
   device: 'Switch of the port.',
   status: 'Operational status.',
+  admin_status: 'What the administrator wants: down for a disabled port.',
   speed: 'Negotiated speed, in Mbit/s.',
+  description: 'Description of the port.',
   type: 'ifType or NetBox type: leaves out the virtual interfaces.',
   connector: 'False leaves out an interface whose name gives no place.',
   mgmt_only: 'True for the management port.',
+  expected: 'True for a port that should be up, see Expected up.',
   ifDescr: 'Second name of the interface, next to ifName.',
   member: 'Member of the stack, instead of the one in the name.',
   module: 'Module, instead of the one in the name.',
@@ -64,6 +68,13 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel).setPanelO
       description: 'Status values that mean an active link, ignoring case.',
       category: DATA,
       defaultValue: DEFAULT_OPTIONS.upValues,
+    })
+    .addStringArray({
+      path: 'faultValues',
+      name: 'Fault values',
+      description: 'Status values that mean a fault, ignoring case. IF-MIB has none: the source must give it as text.',
+      category: DATA,
+      defaultValue: DEFAULT_OPTIONS.faultValues,
     })
     .addStringArray({
       path: 'seriesDeviceLabels',
@@ -147,6 +158,20 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel).setPanelO
       description: 'Draws the management port apart, on the left.',
       category: LAYOUT,
       defaultValue: DEFAULT_OPTIONS.showManagement,
+    })
+    .addSelect({
+      path: 'expectedUp',
+      name: 'Expected up',
+      description: 'Ports drawn in red when they have no link. A free port is normal: none by default.',
+      category: DISPLAY,
+      defaultValue: DEFAULT_OPTIONS.expectedUp,
+      settings: {
+        options: [
+          { value: 'none', label: 'None' },
+          { value: 'description', label: 'Ports with a description' },
+          { value: 'expected', label: 'Ports whose expected column is true' },
+        ],
+      },
     })
     .addBooleanSwitch({
       path: 'tooltip',

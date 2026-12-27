@@ -11,8 +11,14 @@ export interface Position {
 /** How to read the numbers of the names; auto decides for each device from all its names. */
 export type Naming = 'auto' | 'member/module/port' | 'module/port' | 'module/port/lane' | 'port/lane';
 
-/** up: link active, down: no link, unknown: not monitored. */
-export type PortState = 'up' | 'down' | 'unknown';
+/**
+ * State of a port. down: no link, which is normal for a free port; expected: no link where there should be one;
+ * absent: the port has no module; unknown: not monitored.
+ */
+export type PortState = 'up' | 'down' | 'disabled' | 'fault' | 'expected' | 'absent' | 'unknown';
+
+/** Ports that should be up: none, those with a description, or those whose expected column is true. */
+export type ExpectedUp = 'none' | 'description' | 'expected';
 
 /** One row of the ports table. */
 export interface Port {
@@ -114,7 +120,19 @@ export type RowsOption = 'auto' | 1 | 2;
 
 /** Columns of the ports table that the options can map to another field. */
 export const COLUMN_NAMES = [
-  ...['port', 'device', 'status', 'speed', 'type', 'connector', 'mgmt_only', 'ifDescr'],
+  ...[
+    'port',
+    'device',
+    'status',
+    'admin_status',
+    'speed',
+    'description',
+    'type',
+    'connector',
+    'mgmt_only',
+    'expected',
+    'ifDescr',
+  ],
   ...['member', 'module', 'number', 'lane'],
 ] as const;
 
@@ -127,6 +145,8 @@ export interface SwitchPortsOptions {
   frames: { ports?: string };
   /** Status values that mean an active link, compared case-insensitively. */
   upValues: string[];
+  /** Status values that mean a fault, such as a port that the switch shut by itself. */
+  faultValues: string[];
   /** Labels that name the switch of a series: the first one that the series has. */
   seriesDeviceLabels: string[];
   /** Labels that name the port of a series. */
@@ -142,11 +162,13 @@ export interface SwitchPortsOptions {
   showManagement: boolean;
   /** Tooltip on hover and on focus. */
   tooltip: boolean;
+  expectedUp: ExpectedUp;
 }
 
 export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   frames: {},
   upValues: ['up', '1', 'true', 'active', 'connected'],
+  faultValues: ['err-disabled', 'errdisabled', 'fault'],
   seriesDeviceLabels: ['device', 'instance', 'host'],
   seriesPortLabels: ['ifName', 'ifDescr', 'interface'],
   columns: {},
@@ -156,4 +178,5 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   hidden: [],
   showManagement: true,
   tooltip: true,
+  expectedUp: 'none',
 };

@@ -12,3 +12,5 @@
   themselves, or the series fill the table of an inventory. Options Ports frame, Series device label, Series port label
   and Columns.
 - Table with a time: the latest row of each port.
+- States of a port: link up, no link, disabled by the administrator, fault, expected up, no module, not monitored.
+  Options Fault values and Expected up.

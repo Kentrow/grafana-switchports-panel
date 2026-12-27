@@ -1,16 +1,20 @@
 import { DataFrame, Field, FieldType } from '@grafana/data';
-import { ColumnMapping, Issue, Port, Position } from '../types';
-import { portState } from './status';
+import { ColumnMapping, ExpectedUp, Issue, Port, Position } from '../types';
+import { isExpected, portState, StateOptions } from './status';
+import { toBoolean, toNumber, toText } from './text';
 
 /** Columns of the ports table, each with the other names it is found under (data contract of src/README.md). */
 const COLUMNS: Record<keyof ColumnMapping, readonly string[]> = {
   port: ['port', 'ifName', 'interface', 'ifDescr', 'port_id'],
   device: ['device', 'instance', 'host'],
   status: ['status', 'ifOperStatus'],
+  admin_status: ['admin_status', 'ifAdminStatus', 'enabled'],
   speed: ['speed', 'ifHighSpeed'],
+  description: ['description', 'ifAlias', 'port_name'],
   type: ['type', 'ifType'],
   connector: ['connector', 'ifConnectorPresent'],
   mgmt_only: ['mgmt_only'],
+  expected: ['expected'],
   ifDescr: ['ifDescr'],
   member: ['member'],
   module: ['module'],
@@ -34,10 +38,9 @@ export interface TableOptions {
   columns: ColumnMapping;
 }
 
-export interface ReadOptions {
+export interface ReadOptions extends StateOptions {
   columns: ColumnMapping;
-  /** Status values that mean an active link. */
-  upValues: string[];
+  expectedUp: ExpectedUp;
 }
 
 /** Field whose name or display name is `name`, ignoring case. */
@@ -50,32 +53,6 @@ export function findField(frame: DataFrame, name: string): Field | undefined {
 function columnFields(frame: DataFrame, column: Column, columns: ColumnMapping): Field[] {
   const chosen = columns[column] ? findField(frame, columns[column]) : undefined;
   return chosen ? [chosen] : COLUMNS[column].flatMap((name) => findField(frame, name) ?? []);
-}
-
-export function toText(raw: unknown): string | undefined {
-  if (raw === null || raw === undefined) {
-    return undefined;
-  }
-  const text = String(raw).trim();
-  return text === '' ? undefined : text;
-}
-
-export function toNumber(raw: unknown): number | undefined {
-  const text = toText(raw);
-  const n = Number(text);
-  return text !== undefined && Number.isFinite(n) ? n : undefined;
-}
-
-/** Booleans, also as text and as the TruthValue of SNMP, where 2 means false. */
-export function toBoolean(raw: unknown): boolean | undefined {
-  const text = toText(raw)?.toLowerCase();
-  if (text === undefined) {
-    return undefined;
-  }
-  if (['true', '1', 'yes', 'y'].includes(text)) {
-    return true;
-  }
-  return ['false', '0', '2', 'no', 'n'].includes(text) ? false : undefined;
 }
 
 const frameLabel = (frame: DataFrame) => frame.name || frame.refId || 'unnamed';
@@ -148,8 +125,9 @@ function outdatedRows(frame: DataFrame, keyOf: (row: number) => string): (row: n
 /** One port per row; the rows without a port name are counted in the issues. */
 export function readPorts(
   { frame, port: name, device }: PortsTable,
-  { columns, upValues }: ReadOptions
+  options: ReadOptions
 ): { ports: Port[]; issues: Issue[] } {
+  const { columns } = options;
   /** Value of a column: the first of its fields that has one for the row. */
   const reader = (column: Column) => {
     const fields = columnFields(frame, column, columns);
@@ -162,8 +140,9 @@ export function readPorts(
       return undefined;
     };
   };
-  const [status, speed, type, connector] = [reader('status'), reader('speed'), reader('type'), reader('connector')];
-  const [mgmtOnly, descr] = [reader('mgmt_only'), reader('ifDescr')];
+  const [status, admin, expected] = [reader('status'), reader('admin_status'), reader('expected')];
+  const [speed, type, connector] = [reader('speed'), reader('type'), reader('connector')];
+  const [mgmtOnly, descr, description] = [reader('mgmt_only'), reader('ifDescr'), reader('description')];
   const named = columnFields(frame, 'ifDescr', columns)[0] === name;
   const parts = POSITION_PARTS.map((part) => ({ part, read: reader(part) }));
   const number = reader('number');
@@ -188,11 +167,15 @@ export function readPorts(
         imposed[part] = value;
       }
     }
+    const facts = { name: port, description: toText(description(row)), expected: toBoolean(expected(row)) };
     ports.push({
       name: port,
       device: toText(device?.values[row]) ?? '',
       row,
-      state: portState(status(row), upValues),
+      state: portState(
+        { status: status(row), admin: admin(row), expected: isExpected(options.expectedUp, facts) },
+        options
+      ),
       speed: toNumber(speed(row)),
       type: toText(type(row)),
       connector: toBoolean(connector(row)),

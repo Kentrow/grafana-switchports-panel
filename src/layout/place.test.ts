@@ -1,4 +1,4 @@
-import { Port } from '../types';
+import { Port, PortState } from '../types';
 import { describeLayout } from '../testing/describe';
 import { placePorts, PlaceOptions } from './place';
 
@@ -213,6 +213,19 @@ describe('ports broken out', () => {
     expect(bandsOf(broken)[0].blocks[1].slots).toMatchObject([{ kind: 'lanes', shared: [{ name: '1/1/49' }] }]);
   });
 
+  it('draws the lanes when one of them has a fault, or should be up while the port is not', () => {
+    const kind = (whole: PortState, lane: PortState) =>
+      bandsOf([
+        ...ports('1/1/', 1, 48),
+        port('1/1/49', { state: whole }),
+        ...ports('1/1/49:', 1, 4, { state: 'down' }).map((p, i) => (i === 1 ? { ...p, state: lane } : p)),
+      ])[0].blocks[1].slots[0].kind;
+    expect([kind('down', 'fault'), kind('down', 'expected')]).toEqual(['lanes', 'lanes']);
+    expect([kind('up', 'expected'), kind('fault', 'disabled'), kind('down', 'disabled')]).toEqual(
+      Array(3).fill('port')
+    );
+  });
+
   it('draws the lanes of a port that stays up once broken out, and only they have a speed', () => {
     // Nokia SR Linux: ethernet-1/49 is up without speed, whatever its lanes.
     const cage = (whole: Partial<Port>, lanes: Partial<Port>) =>
@@ -245,6 +258,13 @@ describe('interfaces of the same cage', () => {
 
   it('draws the fastest when none is up', () => {
     expect(drawn(uplinks({ speed: 10000 }, { speed: 1000 }))).toEqual(['Te1/1/1', ['Gi1/1/1']]);
+  });
+
+  it('does not hide a fault, nor a link that should be up, behind an idle neighbour', () => {
+    expect(drawn(uplinks({ speed: 10000 }, { state: 'fault' }))).toEqual(['Gi1/1/1', ['Te1/1/1']]);
+    expect(drawn(uplinks({ speed: 10000 }, { state: 'expected' }))).toEqual(['Gi1/1/1', ['Te1/1/1']]);
+    expect(drawn(uplinks({ state: 'expected', speed: 10000 }, { state: 'fault' }))).toEqual(['Gi1/1/1', ['Te1/1/1']]);
+    expect(drawn(uplinks({ state: 'up' }, { state: 'fault', speed: 10000 }))).toEqual(['Te1/1/1', ['Gi1/1/1']]);
   });
 
   it('counts the others in the list of the data', () => {

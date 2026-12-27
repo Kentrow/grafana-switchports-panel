@@ -1,6 +1,6 @@
 import { DataFrame, Field, FieldType, Labels } from '@grafana/data';
 import { ColumnMapping, DEFAULT_OPTIONS, Issue } from '../types';
-import { toText } from './mapping';
+import { toText } from './text';
 
 /** Labels that name the switch, then the port, of a series: the first one that the series has. */
 interface SeriesLabels {
