@@ -179,3 +179,30 @@ writeSwitches(
   },
   7
 );
+
+const FIXTURES = join(ROOT, 'tests', 'fixtures');
+const write = (file, lines) => writeFileSync(join(FIXTURES, `${file}.csv`), `${lines.join('\n')}\n`);
+
+// UniFi and EdgeSwitch switches over SNMP: the aggregates are named as ports, only ifDescr tells them apart. There is no
+// type here, as in the metrics of snmp_exporter without ifType_info.
+const fastpath = (device, ports, aggregates) => [
+  ...Array.from(
+    { length: ports },
+    (_, i) => `${device},0/${i + 1},Slot: 0 Port: ${i + 1} Gigabit - Level,${1 + (i % 2)}`
+  ),
+  `${device},CPU Interface:  5/1,CPU Interface for Slot: 5 Port: 1,1`,
+  ...Array.from({ length: aggregates }, (_, i) => `${device},3/${i + 1},Link Aggregate ${i + 1},2`),
+];
+write('fastpath', ['instance,ifName,ifDescr,ifOperStatus', ...fastpath('usw-8', 8, 16), ...fastpath('usw-48', 52, 16)]);
+
+// UniFi switches as UnPoller gives them: free port names, two of them the same, and no row for the ports without link.
+const UNPOLLER = {
+  'USW Rack': { 1: 'Uplink', 2: 'NAS', 3: 'AP 2', 4: 'AP 1', 5: 'Unused', 6: 'Unused', 9: 'Camera 12', 25: 'SFP+ 1' },
+  'SW-10234': { 1: 'Port 1', 2: 'Port 2', 8: 'Port 8' },
+};
+write('unpoller', [
+  'instance,name,port_id,port_num,port_name',
+  ...Object.entries(UNPOLLER).flatMap(([device, ports]) =>
+    Object.entries(ports).map(([n, name]) => `unpoller:9130,${device},${device} Port ${n},${n},${name}`)
+  ),
+]);

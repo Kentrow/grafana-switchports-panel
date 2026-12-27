@@ -1,6 +1,6 @@
 // Captures the interfaces of a real device as an anonymised fixture, tests/fixtures/captures/<name>.csv, from the
-// if_mib metrics of a Prometheus or from the output of snmpbulkwalk. Interface names, states, speeds and types are
-// kept as they are; the device name and the descriptions are replaced.
+// if_mib metrics of a Prometheus or from the output of snmpbulkwalk. Interface names, ifDescr, states, speeds and types
+// are kept as they are; the device name and the descriptions are replaced.
 //
 //   npm run capture -- --prometheus http://localhost:9090 --instance sw-core-01 --as cisco-c9300-stack
 //   npm run capture -- --snmpwalk captures/walk.txt --as aruba-cx-6300
@@ -23,6 +23,7 @@ const COLUMNS = {
   ifHighSpeed: 'speed',
   ifConnectorPresent: 'connector',
   ifType: 'type',
+  ifDescr: 'ifDescr',
   ifAlias: 'description',
 };
 
@@ -43,6 +44,7 @@ async function fromPrometheus(url, instance) {
     for (const { metric: labels, value } of (await response.json()).data.result) {
       const entry = interfaces.get(labels.ifIndex) ?? {
         ifName: labels.ifName ?? labels.ifDescr,
+        ifDescr: labels.ifDescr,
         ifAlias: labels.ifAlias,
       };
       if (metric === 'ifType_info') {
@@ -61,7 +63,7 @@ function fromWalk(file) {
   const interfaces = new Map();
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const match = line.match(/^(?:IF-MIB::)?(\w+)\.(\d+) = ?(.*)$/);
-    if (match && (match[1] in COLUMNS || match[1] === 'ifDescr')) {
+    if (match && match[1] in COLUMNS) {
       const [, object, index, value] = match;
       interfaces.set(index, { ...interfaces.get(index), [object]: value.trim().replace(/^"(.*)"$/, '$1') });
     }
@@ -96,6 +98,10 @@ if (named.length === 0) {
 // The same description gives the same replacement, so that the ports that share one still do.
 const descriptions = new Map();
 const rows = named.map(([, i]) => {
+  // Only when it tells more than the name.
+  if (i.ifDescr === i.ifName) {
+    i.ifDescr = '';
+  }
   if (i.ifAlias) {
     descriptions.set(i.ifAlias, descriptions.get(i.ifAlias) ?? `Description ${descriptions.size + 1}`);
     i.ifAlias = descriptions.get(i.ifAlias);

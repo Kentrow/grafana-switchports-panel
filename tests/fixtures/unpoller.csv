@@ -1,0 +1,12 @@
+instance,name,port_id,port_num,port_name
+unpoller:9130,USW Rack,USW Rack Port 1,1,Uplink
+unpoller:9130,USW Rack,USW Rack Port 2,2,NAS
+unpoller:9130,USW Rack,USW Rack Port 3,3,AP 2
+unpoller:9130,USW Rack,USW Rack Port 4,4,AP 1
+unpoller:9130,USW Rack,USW Rack Port 5,5,Unused
+unpoller:9130,USW Rack,USW Rack Port 6,6,Unused
+unpoller:9130,USW Rack,USW Rack Port 9,9,Camera 12
+unpoller:9130,USW Rack,USW Rack Port 25,25,SFP+ 1
+unpoller:9130,SW-10234,SW-10234 Port 1,1,Port 1
+unpoller:9130,SW-10234,SW-10234 Port 2,2,Port 2
+unpoller:9130,SW-10234,SW-10234 Port 8,8,Port 8

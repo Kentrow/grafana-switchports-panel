@@ -58,6 +58,18 @@ sw-core-02
      2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48"
 `;
 
+exports[`fixtures fastpath 1`] = `
+"usw-8
+  band: copper
+    1 2 3 4 5 6 7 8
+usw-48
+  band: copper, cage
+     1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 49 51
+     2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 50 52
+info: [virtual] usw-8: 17 interfaces without a port, not drawn (CPU Interface:  5/1, 3/1, 3/2, 3/3, 3/4 and 12 more).
+info: [virtual] usw-48: 17 interfaces without a port, not drawn (CPU Interface:  5/1, 3/1, 3/2, 3/3, 3/4 and 12 more)."
+`;
+
 exports[`fixtures noise 1`] = `
 "sw-noise-01
   band member 1: copper, cage
@@ -111,6 +123,15 @@ exports[`fixtures stack 1`] = `
      1  3  5  7  9 11 13 15 17 19 21 23 25 27 29 31 33 35 37 39 41 43 45 47 | 1 3
      2  4  6  8 10 12 14 16 18 20 22 24 26 28 30 32 34 36 38 40 42 44 46 48 | 2 4
 info: [virtual] sw-stack-01: 5 interfaces without a port, not drawn (Vl1, Vl10, Po1, StackPort1, StackSub-St1-1)."
+`;
+
+exports[`fixtures unpoller 1`] = `
+"USW Rack
+  band: copper, cage
+    1 2 3 4 5 6 . . 9 | 25
+SW-10234
+  band: copper
+    1 2 . . . . . 8"
 `;
 
 exports[`fixtures zero-based 1`] = `

@@ -26,6 +26,7 @@ const portsOf = ({ management, bands, unplaced }: DeviceLayout): Port[] => [
 
 const FIXTURES = [
   ...['quick-start', 'stack', 'chassis', 'breakout', 'zero-based', 'shared-cages', 'restarted-numbers', 'noise'],
+  ...['fastpath', 'unpoller'],
 ];
 
 describe('fixtures', () => {
