@@ -27,7 +27,8 @@ export function tokenize(name: string): NameTokens | undefined {
     return subinterface ? { prefix: text, numbers: [], subinterface } : undefined;
   }
   const [, prefix, path, split] = match;
-  if (SERIAL.test(prefix) || SERIAL.test(path)) {
+  // Only in the last word: SW-10234 Port 1 is the port of a switch.
+  if (SERIAL.test(`${prefix}${path}`.split(' ').pop() ?? '')) {
     return undefined;
   }
   // After a slash, a colon starts a lane (Junos, Aruba CX); alone, it separates the module from the port (Extreme).

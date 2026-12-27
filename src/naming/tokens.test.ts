@@ -41,6 +41,10 @@ describe('tokenize', () => {
     expect(tokenize(name)).toBeUndefined();
   });
 
+  it('reads the port of a switch that has a long number in its name', () => {
+    expect(tokenize('SW-10234 Port 7')).toMatchObject({ prefix: 'SW-10234 Port', numbers: [7] });
+  });
+
   it.each(['mgmt', 'Uplink to core', '', '1/'])('does not read %p', (name) => {
     expect(tokenize(name)).toBeUndefined();
   });

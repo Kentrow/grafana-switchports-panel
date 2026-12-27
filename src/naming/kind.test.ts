@@ -1,7 +1,6 @@
-import { interfaceKind } from './kind';
+import { interfaceKind, InterfaceFacts } from './kind';
 
-const kind = (name: string, more: { type?: string; connector?: boolean; mgmtOnly?: boolean } = {}) =>
-  interfaceKind({ name, ...more });
+const kind = (name: string, more: Omit<InterfaceFacts, 'name'> = {}) => interfaceKind({ name, ...more });
 
 describe('interfaceKind', () => {
   it.each(['Gi1/0/1', 'Ethernet49/1', '1/1/24', '24', 'A1', 'port1', 'swp1', 'ether1', 'ge-0/0/0', 'lan1'])(
@@ -26,6 +25,8 @@ describe('interfaceKind', () => {
       'SPAN RP',
       'rtg0',
       'vlan1025 rtif(192.0.2.5/18)',
+      // Nokia SR Linux, then the USW-Flex-XG.
+      ...['irb0', 'system0', 'stack-port', 'User Defined Port 1', 'Logical-int 1'],
     ],
   ])('leaves %s out from its name', (name) => {
     expect(kind(name)).toBe('virtual');
@@ -61,6 +62,13 @@ describe('interfaceKind', () => {
   it('keeps a port without connector when its name gives a position', () => {
     // Real ports of Arista, Nexus and Aruba CX switches answer 2, false, to ifConnectorPresent.
     expect(kind('Ethernet1/12', { type: '6', connector: false })).toBe('port');
+  });
+
+  it('leaves out an aggregate named as a port, from its ifDescr', () => {
+    // UniFi and EdgeSwitch: the aggregates are 3/1, 3/2, next to the ports 0/1, 0/2.
+    expect(kind('3/1', { descr: ' Link Aggregate 1' })).toBe('virtual');
+    expect(kind('0/1', { descr: 'Slot: 0 Port: 1 Gigabit - Level' })).toBe('port');
+    expect(kind('Gi1/0/1', { descr: 'GigabitEthernet1/0/1' })).toBe('port');
   });
 
   it('leaves out an interface without connector whose name gives no position', () => {

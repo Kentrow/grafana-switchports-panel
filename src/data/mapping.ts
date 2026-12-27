@@ -4,16 +4,17 @@ import { portState } from './status';
 
 /** Columns of the ports table, each with the other names it is found under (data contract of src/README.md). */
 const COLUMNS = {
-  port: ['port', 'ifName', 'interface', 'ifDescr'],
+  port: ['port', 'ifName', 'interface', 'ifDescr', 'port_id'],
   device: ['device', 'instance', 'host'],
   status: ['status', 'ifOperStatus'],
   speed: ['speed', 'ifHighSpeed'],
   type: ['type', 'ifType'],
   connector: ['connector', 'ifConnectorPresent'],
   mgmt_only: ['mgmt_only'],
+  descr: ['ifDescr'],
   member: ['member'],
   module: ['module'],
-  number: ['number'],
+  number: ['number', 'port_num'],
   lane: ['lane'],
 } as const;
 
@@ -83,14 +84,18 @@ export function findPortsFrame(frames: DataFrame[]): { frame?: DataFrame; issues
   };
 }
 
+/** Device column. In the series of UnPoller, known by port_id, name is the switch and instance the exporter. */
+const deviceField = (frame: DataFrame, port: Field | undefined): Field | undefined =>
+  port?.name === 'port_id' ? (findField(frame, 'device') ?? findField(frame, 'name')) : columnField(frame, 'device');
+
 const POSITION_PARTS = ['member', 'module', 'number', 'lane'] as const;
 
 /** One port per row; the rows without a port name are counted in the issues. */
 export function readPorts(frame: DataFrame, upValues: string[]): { ports: Port[]; issues: Issue[] } {
   const field = (column: Column) => columnField(frame, column);
-  const [name, device, status, speed, type, connector, mgmtOnly] = [
-    ...[field('port'), field('device'), field('status'), field('speed')],
-    ...[field('type'), field('connector'), field('mgmt_only')],
+  const [name, device, status, speed, type, connector, mgmtOnly, descr] = [
+    ...[field('port'), deviceField(frame, field('port')), field('status'), field('speed')],
+    ...[field('type'), field('connector'), field('mgmt_only'), field('descr')],
   ];
   const parts = POSITION_PARTS.map((part) => ({ part, field: field(part) }));
   const ports: Port[] = [];
@@ -117,6 +122,7 @@ export function readPorts(frame: DataFrame, upValues: string[]): { ports: Port[]
       type: toText(type?.values[row]),
       connector: toBoolean(connector?.values[row]),
       mgmtOnly: toBoolean(mgmtOnly?.values[row]),
+      descr: descr === name ? undefined : toText(descr?.values[row]),
       imposed,
     });
   }

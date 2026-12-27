@@ -7,6 +7,8 @@ export interface InterfaceFacts {
   name: string;
   /** ifType, as a number or a name, or the interface type of NetBox. */
   type?: string;
+  /** ifDescr, when it is not the name. */
+  descr?: string;
   /** ifConnectorPresent. */
   connector?: boolean;
   /** mgmt_only of NetBox. */
@@ -26,9 +28,11 @@ const VIRTUAL_TYPES = new Set([
 /** Virtual interfaces by name, long and short: Cisco gives Vlan1 in ifDescr and Vl1 in ifName. */
 const VIRTUAL_NAMES = [
   /^(vl|po|lo|tu|nu|ae|bvi|bdi|be|trk|ch|bme|cbp|pip|fti|rtg|docker|veth|dummy|virbr|tap|gre|sit)\d+$/i,
-  /^(lo|lsi|dsc|tap|gre|ipip|pime|pimd|mtun|esi|irb|jsrv|vtep|cpp|rspan|internal|mirror|bridge|peerlink)$/i,
+  /^(lo|lsi|dsc|tap|gre|ipip|pime|pimd|mtun|esi|jsrv|vtep|cpp|rspan|internal|mirror|bridge|peerlink)$/i,
   /^(vlan|vxlan|nve|loop|inloopback|port-channel|bridge-|route-|eth-trunk|bundle-|tunnel|null|lag|bond|br[_-])/i,
-  /^(stackport|stacksub|vcp-|gr-|pfe-|pfh-|virtualrouter|console|cpu\b|span |default_vlan|swid\d|appgigabitethernet)/i,
+  /^(irb|system)\d*$/i,
+  /^(stack-?port|stacksub|vcp-|gr-|pfe-|pfh-|virtualrouter|console|cpu\b|span |default_vlan|swid\d|appgigabitethernet)/i,
+  /^(link aggregate|user defined port|logical-int) ?\d+$/i,
   // Links to the application module, the radio and the backplane of Catalyst switches.
   /^(ap|bl|bluetooth|eo|eobc)\d+(\/\d+)*$/i,
 ];
@@ -47,7 +51,7 @@ const isVirtualType = (type: string) =>
  * Tells the ports from the rest, one interface at a time. ifConnectorPresent only counts for a name without position:
  * many switches answer false for real ports, such as an SFP cage without its module.
  */
-export function interfaceKind({ name, type, connector, mgmtOnly }: InterfaceFacts): InterfaceKind {
+export function interfaceKind({ name, type, connector, mgmtOnly, descr = '' }: InterfaceFacts): InterfaceKind {
   const text = name.trim();
   const tokens = tokenize(text);
   if (tokens?.subinterface) {
@@ -60,7 +64,7 @@ export function interfaceKind({ name, type, connector, mgmtOnly }: InterfaceFact
   if (mgmtOnly || MANAGEMENT_NAMES.test(text)) {
     return 'management';
   }
-  if (VIRTUAL_NAMES.some((pattern) => pattern.test(text))) {
+  if (VIRTUAL_NAMES.some((pattern) => pattern.test(text) || pattern.test(descr.trim()))) {
     return 'virtual';
   }
   return !tokens && connector === false ? 'virtual' : 'port';

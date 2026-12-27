@@ -26,6 +26,8 @@ export interface Port {
   speed?: number;
   type?: string;
   connector?: boolean;
+  /** ifDescr, when it is not the name. */
+  descr?: string;
   mgmtOnly?: boolean;
   /** Position given by the data: each part replaces the one read from the name. */
   imposed: Partial<Position>;

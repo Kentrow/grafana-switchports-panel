@@ -17,6 +17,7 @@ describe('readPorts', () => {
         type: '6',
         connector: true,
         mgmtOnly: undefined,
+        descr: undefined,
         imposed: {},
       },
     ]);
@@ -37,8 +38,18 @@ describe('readPorts', () => {
     });
   });
 
-  it('prefers ifName to ifDescr', () => {
-    expect(read('ifDescr,ifName\nGigabitEthernet1/0/1,Gi1/0/1\n').ports[0].name).toBe('Gi1/0/1');
+  it('prefers ifName to ifDescr, and keeps the latter as a second name', () => {
+    expect(read('ifDescr,ifName\nGigabitEthernet1/0/1,Gi1/0/1\n').ports[0]).toMatchObject({
+      name: 'Gi1/0/1',
+      descr: 'GigabitEthernet1/0/1',
+    });
+    expect(read('ifDescr\nGi1/0/1\n').ports[0].descr).toBeUndefined();
+  });
+
+  it('finds the columns of UnPoller, where instance is the exporter', () => {
+    expect(
+      read('instance,name,port_id,port_num,port_name\nunpoller:9130,USW Rack,USW Rack Port 2,2,NAS\n').ports
+    ).toMatchObject([{ device: 'USW Rack', name: 'USW Rack Port 2', imposed: { number: 2 } }]);
   });
 
   it('makes one switch of the rows without a device column', () => {
