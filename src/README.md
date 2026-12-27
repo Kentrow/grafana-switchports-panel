@@ -257,6 +257,45 @@ present, which are drawn as empty places: change their macros `{$NET.IF.IFADMINS
 `{$NET.IF.IFOPERSTATUS.NOT_MATCHES}` to have them. Checked on Zabbix 7.0 with its template Cisco IOS by SNMP and the version
 6.13 of the data source.
 
+### LibreNMS
+
+The [Infinity](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/) data source reads the API of LibreNMS:
+set its URL, and an `X-Auth-Token` secure header holding an API token.
+
+Add a query of type **JSON**, source **URL**, parser **Backend**, with the URL:
+
+```text
+https://librenms.example.com/api/v0/devices/$device/ports?columns=ifName,ifDescr,ifAlias,ifType,ifOperStatus,ifAdminStatus,ifSpeed,ifVlan,ifInOctets_rate,ifOutOctets_rate
+```
+
+the root selector:
+
+```text
+$map(ports, function($p) { $merge([$p, { "device": "$device" }]) })
+```
+
+and the columns:
+
+| Selector                                                                            | As       | Type   |
+| ----------------------------------------------------------------------------------- | -------- | ------ |
+| `device`, `ifName`, `ifDescr`, `ifAlias`, `ifType`, `ifOperStatus`, `ifAdminStatus` | the same | string |
+| `ifSpeed`                                                                           | the same | number |
+| `ifVlan`                                                                            | `vlan`   | string |
+| `ifInOctets_rate`                                                                   | `in`     | number |
+| `ifOutOctets_rate`                                                                  | `out`    | number |
+
+`in` and `out` are in bytes/s. The API gives the ports of one switch at a time: to see several, repeat the panel by the
+variable.
+
+A second query draws the active alerts. Its URL ends with `/api/v0/alerts`, its columns are `device`, `port`, `alertname` and
+`severity`, all strings, and its root selector is:
+
+```text
+$append([], alerts.($a := $; details.rule.{ "device": $a.hostname, "port": ifName, "alertname": $a.name, "severity": $a.severity }))
+```
+
+The variable must hold the hostnames of LibreNMS. Checked on LibreNMS 26.12 with Infinity 4.1.
+
 ### UniFi
 
 These two ways are only checked against made-up data, written after the names that the devices and UnPoller give.
