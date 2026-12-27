@@ -1,8 +1,13 @@
+import { DataFrame } from '@grafana/data';
 import { csvToFrame } from '../testing/fixtures';
-import { DEFAULT_OPTIONS } from '../types';
-import { findPortsFrame, readPorts, toBoolean } from './mapping';
+import { series } from '../testing/series';
+import { DEFAULT_OPTIONS, SwitchPortsOptions } from '../types';
+import { findPortsTable, readPorts, toBoolean } from './mapping';
 
-const read = (csv: string) => readPorts(csvToFrame(csv, 'A'), DEFAULT_OPTIONS.upValues);
+const find = (frames: DataFrame[], options: Partial<SwitchPortsOptions> = {}) =>
+  findPortsTable(frames, { ...DEFAULT_OPTIONS, ...options });
+const read = (csv: string, options: Partial<SwitchPortsOptions> = {}) =>
+  readPorts(find([csvToFrame(csv, 'A')], options).table!, { ...DEFAULT_OPTIONS, ...options });
 
 describe('readPorts', () => {
   it('reads one port per row', () => {
@@ -84,26 +89,87 @@ describe('toBoolean', () => {
   });
 });
 
-describe('findPortsFrame', () => {
+describe('readPorts with several fields for a column', () => {
+  it('takes for each port the first one with a value', () => {
+    const { ports } = read('port,type,ifType,number,port_num\n1,1000base-t,6,,1\n2,,6,20,2\n');
+    expect(ports.map((p) => [p.type, p.imposed.number])).toEqual([
+      ['1000base-t', 1],
+      ['6', 20],
+    ]);
+  });
+
+  it('takes only the field chosen in the options', () => {
+    const { ports } = read('port,speed,rate\n1,1000,10\n2,1000,\n', { columns: { speed: 'rate' } });
+    expect(ports.map((p) => p.speed)).toEqual([10, undefined]);
+  });
+
+  it('goes back to the names of the contract when the chosen field is missing', () => {
+    expect(read('port,speed\n1,1000\n', { columns: { speed: 'rate' } }).ports[0].speed).toBe(1000);
+  });
+});
+
+describe('readPorts of a table with a time', () => {
+  it('keeps the latest row of each port of each switch', () => {
+    const { ports } = read(
+      `time,device,port,status
+2026-12-27T10:00:00Z,sw-01,Gi1/0/1,up
+2026-12-27T10:05:00Z,sw-01,Gi1/0/1,down
+2026-12-27T10:00:00Z,sw-01,Gi1/0/2,up
+2026-12-27T10:00:00Z,sw-02,Gi1/0/1,up
+`
+    );
+    expect(ports.map((p) => [p.device, p.name, p.state, p.row])).toEqual([
+      ['sw-01', 'Gi1/0/1', 'down', 1],
+      ['sw-01', 'Gi1/0/2', 'up', 2],
+      ['sw-02', 'Gi1/0/1', 'up', 3],
+    ]);
+  });
+
+  it('keeps the ports of the same name and another number, and leaves the duplicates to the placement', () => {
+    const at = '2026-12-27T10:00:00Z';
+    const { ports } = read(`time,port,number\n${at},NAS,1\n${at},NAS,2\n2026-12-27T09:00:00Z,NAS,2\n${at},NAS,2\n`);
+    expect(ports.map((p) => p.row)).toEqual([0, 1, 3]);
+  });
+});
+
+describe('findPortsTable', () => {
   const ports = csvToFrame('device,port\nsw-01,Gi1/0/1\n', 'A');
+  const other = csvToFrame('device,interface\nsw-02,Gi1/0/1\n', 'B');
 
   it('takes the first table with a port column, and tells which ones it ignores', () => {
-    const other = csvToFrame('device,interface\nsw-02,Gi1/0/1\n', 'B');
     const racks = csvToFrame('rack\nR1\n', 'C');
-    const { frame, issues } = findPortsFrame([racks, ports, other]);
-    expect(frame).toBe(ports);
+    const { table, issues } = find([racks, ports, other]);
+    expect(table?.frame).toBe(ports);
     expect(issues).toMatchObject([{ kind: 'ignored-frame', level: 'warning' }]);
     expect(issues[0].message).toContain('"B"');
   });
 
-  it('leaves the alerts table out', () => {
-    expect(findPortsFrame([csvToFrame('alertname,port\nLinkDown,Gi1/0/1\n', 'B'), ports])).toEqual({
-      frame: ports,
-      issues: [],
-    });
+  it('takes the table chosen in the options, by query or by name, without a word about the others', () => {
+    expect(find([ports, other], { frames: { ports: 'B' } })).toMatchObject({ table: { frame: other }, issues: [] });
+    const named = { ...other, name: 'inventory' };
+    expect(find([ports, named], { frames: { ports: 'inventory' } }).table?.frame).toBe(named);
   });
 
-  it('says what is expected when no table has a port column', () => {
-    expect(findPortsFrame([csvToFrame('rack\nR1\n', 'C')]).issues).toMatchObject([{ kind: 'no-ports-frame' }]);
+  it('says when the chosen table is not there, and finds one by its columns', () => {
+    const { table, issues } = find([ports], { frames: { ports: 'Z' } });
+    expect(table?.frame).toBe(ports);
+    expect(issues).toMatchObject([{ kind: 'missing-frame', level: 'warning' }]);
+    expect(issues[0].message).toContain('"Z"');
+  });
+
+  it('leaves the alerts table out', () => {
+    const alerts = csvToFrame('alertname,port\nLinkDown,Gi1/0/1\n', 'B');
+    expect(find([alerts, ports])).toMatchObject({ table: { frame: ports }, issues: [] });
+  });
+
+  it('finds the port under the name given in the options', () => {
+    const frame = csvToFrame('nom,equipement\n1,sw-01\n', 'A');
+    expect(find([frame]).table).toBeUndefined();
+    const columns = { port: 'nom', device: 'equipement' };
+    expect(find([frame], { columns }).table).toMatchObject({ port: { name: 'nom' }, device: { name: 'equipement' } });
+  });
+
+  it('does not take a labelled series for a table', () => {
+    expect(find([series('port', { instance: 'sw-01', ifName: '1' }, 1)]).table).toBeUndefined();
   });
 });

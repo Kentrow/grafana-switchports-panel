@@ -1,13 +1,63 @@
-import { PanelPlugin } from '@grafana/data';
+import { DataFrame, PanelPlugin } from '@grafana/data';
 import { SwitchPanel } from './components/SwitchPanel';
-import { DEFAULT_OPTIONS, SwitchPortsOptions } from './types';
+import { buildModel } from './model';
+import { COLUMN_NAMES, ColumnMapping, DEFAULT_OPTIONS, SwitchPortsOptions } from './types';
 
 const DATA = ['Data'];
+const COLUMNS = ['Columns'];
 const LAYOUT = ['Layout'];
 const INTERACTIONS = ['Interactions'];
 
-export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel).setPanelOptions((builder) =>
+const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
+  port: 'Name of the interface, which gives its place.',
+  device: 'Switch of the port.',
+  status: 'Operational status.',
+  speed: 'Negotiated speed, in Mbit/s.',
+  type: 'ifType or NetBox type: leaves out the virtual interfaces.',
+  connector: 'False leaves out an interface whose name gives no place.',
+  mgmt_only: 'True for the management port.',
+  ifDescr: 'Second name of the interface, next to ifName.',
+  member: 'Member of the stack, instead of the one in the name.',
+  module: 'Module, instead of the one in the name.',
+  number: 'Number of the port, instead of the one in the name.',
+  lane: 'Lane of a port broken out, instead of the one in the name.',
+};
+
+/** Columns that the panel reads, those of the labelled series included, then the labels of the series. */
+export function columnNames(frames: DataFrame[] = [], options: Partial<SwitchPortsOptions> = {}): string[] {
+  const { portsFrame } = buildModel(frames, { ...DEFAULT_OPTIONS, ...options });
+  const fields = [...(portsFrame ? [portsFrame] : []), ...frames].flatMap((frame) => frame.fields);
+  const labels = frames.flatMap((frame) => frame.fields.flatMap((f) => Object.keys(f.labels ?? {})));
+  return [
+    ...new Set([
+      ...fields.filter((f) => !f.labels).map((f) => f.config.displayName || f.name),
+      ...labels.filter((l) => l !== '__name__').sort(),
+    ]),
+  ];
+}
+
+/** Tables that the panel can read, by refId or name. */
+const frameKeys = (frames: DataFrame[] = []): string[] => [
+  ...new Set(frames.filter((f) => f.fields.every((x) => !x.labels)).flatMap((f) => f.refId || f.name || [])),
+];
+
+const selectable = (values: string[]) => values.map((value) => ({ value, label: value }));
+
+export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel).setPanelOptions((builder) => {
   builder
+    .addSelect({
+      path: 'frames.ports',
+      name: 'Ports frame',
+      description: 'Query or name of the table of the ports. Auto: the first table with a port column.',
+      category: DATA,
+      settings: {
+        allowCustomValue: true,
+        isClearable: true,
+        placeholder: 'auto',
+        options: [],
+        getOptions: async ({ data }) => selectable(frameKeys(data)),
+      },
+    })
     .addStringArray({
       path: 'upValues',
       name: 'Up values',
@@ -15,6 +65,37 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel).setPanelO
       category: DATA,
       defaultValue: DEFAULT_OPTIONS.upValues,
     })
+    .addStringArray({
+      path: 'seriesDeviceLabels',
+      name: 'Series device label',
+      description: 'Labels of the time series that name the switch: the first one that a series has.',
+      category: DATA,
+      defaultValue: DEFAULT_OPTIONS.seriesDeviceLabels,
+    })
+    .addStringArray({
+      path: 'seriesPortLabels',
+      name: 'Series port label',
+      description:
+        'Labels of the time series that name the port. For node_exporter: device, the switch is then in instance.',
+      category: DATA,
+      defaultValue: DEFAULT_OPTIONS.seriesPortLabels,
+    });
+  for (const column of COLUMN_NAMES) {
+    builder.addSelect({
+      path: `columns.${column}`,
+      name: column,
+      description: COLUMN_HELP[column],
+      category: COLUMNS,
+      settings: {
+        allowCustomValue: true,
+        isClearable: true,
+        placeholder: `${column} (default)`,
+        options: [],
+        getOptions: async ({ data, options }) => selectable(columnNames(data, options)),
+      },
+    });
+  }
+  return builder
     .addSelect({
       path: 'naming',
       name: 'Naming',
@@ -73,5 +154,5 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel).setPanelO
       description: 'Port card on hover and on focus.',
       category: INTERACTIONS,
       defaultValue: DEFAULT_OPTIONS.tooltip,
-    })
-);
+    });
+});

@@ -1,0 +1,225 @@
+import { DataFrame, Field, FieldType, Labels } from '@grafana/data';
+import { ColumnMapping, DEFAULT_OPTIONS, Issue } from '../types';
+import { toText } from './mapping';
+
+/** Labels that name the switch, then the port, of a series: the first one that the series has. */
+interface SeriesLabels {
+  seriesDeviceLabels: string[];
+  seriesPortLabels: string[];
+}
+
+export interface SeriesOptions extends SeriesLabels {
+  columns: ColumnMapping;
+}
+
+/** A port known from its series, with a value per column. */
+export interface SeriesPort {
+  device: string;
+  port: string;
+  cells: Map<string, unknown>;
+}
+
+/** Column of the ports made of series: a metric, or a label. */
+export type SeriesColumn = Pick<Field, 'name' | 'type' | 'config' | 'display'>;
+
+export interface SeriesPorts {
+  ports: SeriesPort[];
+  columns: SeriesColumn[];
+  issues: Issue[];
+}
+
+/** Labels that fill a column of the ports when no metric does. */
+const LABEL_COLUMNS = ['ifDescr', 'ifAlias', 'ifType', 'port_num', 'port_name'];
+
+const VALUE_TYPES = new Set([FieldType.number, FieldType.string, FieldType.boolean]);
+
+const MAX_NAMES = 5;
+
+interface Series {
+  field: Field;
+  labels: Labels;
+  refId: string;
+  /** Last value that is not empty, and its time. */
+  value: unknown;
+  time: number;
+  /** Time between its last two points, unknown for a single point. */
+  step?: number;
+}
+
+const isEmpty = (value: unknown) =>
+  value === null || value === undefined || value === '' || (typeof value === 'number' && Number.isNaN(value));
+
+function readField(field: Field, labels: Labels, time: Field | undefined, refId: string): Series {
+  let last = field.values.length - 1;
+  while (last >= 0 && isEmpty(field.values[last])) {
+    last--;
+  }
+  const at = (row: number) => Number(time?.values[row] ?? 0);
+  return {
+    ...{ field, labels, refId },
+    value: field.values[last],
+    time: last < 0 ? -Infinity : at(last),
+    step: last > 0 ? at(last) - at(last - 1) : undefined,
+  };
+}
+
+/** Labelled series of the frames: one per frame for Prometheus, several in a frame joined on time. */
+function seriesOf(frames: DataFrame[]): Series[] {
+  return frames.flatMap((frame) => {
+    const time = frame.fields.find((f) => f.type === FieldType.time);
+    return frame.fields.flatMap((field) =>
+      VALUE_TYPES.has(field.type) && field.labels && Object.keys(field.labels).length > 0
+        ? [readField(field, field.labels, time, frame.refId ?? '')]
+        : []
+    );
+  });
+}
+
+/** Without a legend, Prometheus writes all the labels: {ifName="Gi1/0/1"}. A legend may also be a label alone. */
+const isLegend = (text: string, labels: Labels) => !text.startsWith('{') && !Object.values(labels).includes(text);
+
+/**
+ * Names of the columns: the item for Zabbix, the metric for Prometheus. The result of a calculation has none: it takes
+ * the legend of its query when all its series share it, else the name of the field, else that of the query.
+ */
+function columnNames(series: Series[]): (series: Series) => string {
+  const legends = new Map<string, string | undefined>();
+  const key = ({ refId, field }: Series) => `${refId}\n${field.name}`;
+  const metric = ({ labels }: Series) => toText(labels.item) ?? toText(labels.__name__);
+  for (const s of series) {
+    if (metric(s) === undefined) {
+      const text = toText(s.field.config.displayNameFromDS);
+      const legend = text !== undefined && isLegend(text, s.labels) ? text : undefined;
+      legends.set(key(s), !legends.has(key(s)) || legends.get(key(s)) === legend ? legend : undefined);
+    }
+  }
+  return (s) => {
+    const name = s.field.name.trim();
+    const own = name === '' || name.toLowerCase() === 'value' ? undefined : name;
+    return metric(s) ?? legends.get(key(s)) ?? own ?? (s.refId ? `Value #${s.refId}` : 'Value');
+  };
+}
+
+/** Tells the series that stopped before the others of their query: the switch does not answer any more. */
+function stoppedSeries(series: Series[]): (series: Series) => boolean {
+  const newest = new Map<string, Series>();
+  for (const s of series) {
+    if (s.time > (newest.get(s.refId)?.time ?? -Infinity)) {
+      newest.set(s.refId, s);
+    }
+  }
+  return (s) => {
+    const { time = 0, step } = newest.get(s.refId) ?? {};
+    // Zabbix may store an item only when it changes: an old value is still the current one.
+    return step !== undefined && s.labels.item === undefined && time - s.time > step;
+  };
+}
+
+/** First of the labels that the series has, with its value. */
+function labelOf(labels: Labels, names: string[], except?: string): { name: string; text: string } | undefined {
+  for (const name of names) {
+    const text = name === except ? undefined : toText(labels[name]);
+    if (text !== undefined) {
+      return { name, text };
+    }
+  }
+  return undefined;
+}
+
+function unlabelledIssue(names: string[], { seriesDeviceLabels, seriesPortLabels }: SeriesLabels): Issue[] {
+  if (names.length === 0) {
+    return [];
+  }
+  const metrics = [...new Set(names)].sort();
+  const listed = [...metrics.slice(0, MAX_NAMES), ...(metrics.length > MAX_NAMES ? ['...'] : [])].join(', ');
+  const needed = `a label for the switch (${seriesDeviceLabels.join(', ')}) and one for the port (${seriesPortLabels.join(', ')})`;
+  const count = names.length === 1 ? '1 series is left out' : `${names.length} series are left out`;
+  return [
+    {
+      kind: 'unlabelled-series',
+      level: 'warning',
+      message: `${count} (${listed}): ${names.length === 1 ? 'it needs' : 'they need'} ${needed}.`,
+    },
+  ];
+}
+
+const filled = (names: string[], defaults: string[]) => (names.some((n) => n.trim()) ? names : defaults);
+
+const { compare } = new Intl.Collator('en', { numeric: true });
+
+/**
+ * Ports of the labelled series, so that the time series of a monitoring need neither a join nor an inventory: each
+ * series gives its last value to its port, in a column named after its metric. The labels that describe the port fill
+ * the columns that no metric gives.
+ */
+export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: SeriesOptions): SeriesPorts {
+  const labels = {
+    seriesDeviceLabels: filled(saved.seriesDeviceLabels, DEFAULT_OPTIONS.seriesDeviceLabels),
+    seriesPortLabels: filled(saved.seriesPortLabels, DEFAULT_OPTIONS.seriesPortLabels),
+  };
+  const all = seriesOf(frames);
+  const nameOf = columnNames(all);
+  const isStopped = stoppedSeries(all);
+  const found = new Map<string, { device: string; port: string; label: string; series: Map<string, Series> }>();
+  const metrics = new Map<string, SeriesColumn>();
+  const unlabelled: string[] = [];
+  for (const series of all) {
+    const name = nameOf(series);
+    const port = labelOf(series.labels, labels.seriesPortLabels);
+    // node_exporter names the interface device, and the machine instance.
+    const device = port && labelOf(series.labels, labels.seriesDeviceLabels, port.name);
+    if (!port || !device) {
+      unlabelled.push(name);
+      continue;
+    }
+    const key = `${device.text}\n${port.text}`;
+    let entry = found.get(key);
+    if (!entry) {
+      entry = { device: device.text, port: port.text, label: port.name, series: new Map() };
+      found.set(key, entry);
+    }
+    // A label that changes, such as the description, starts another series: the latest one is the current state.
+    const previous = entry.series.get(name);
+    if (!previous || series.time > previous.time) {
+      entry.series.set(name, series);
+    }
+    if (!metrics.has(name)) {
+      // The name of the series, such as "Gi1/0/1", is not the name of the column.
+      const { displayName, displayNameFromDS, ...config } = series.field.config;
+      metrics.set(name, { name, type: series.field.type, config, display: series.field.display });
+    }
+  }
+
+  // An info metric is always 1: what it tells is in its labels.
+  const columns = [...metrics.values()].filter((c) => !c.name.endsWith('_info'));
+  const taken = new Set(columns.map((c) => c.name.toLowerCase()));
+  const labelNames = [...new Set([...LABEL_COLUMNS, ...Object.values(mapping)])].filter(
+    (name) => !taken.has(name.toLowerCase())
+  );
+  const used = new Set<string>();
+  const ports = [...found.values()].map(({ device, port, label, series }): SeriesPort => {
+    const cells = new Map<string, unknown>();
+    const latest = [...series.values()].sort((a, b) => b.time - a.time);
+    for (const name of labelNames) {
+      const text = name === label ? undefined : latest.map((s) => toText(s.labels[name])).find((t) => t !== undefined);
+      if (text !== undefined) {
+        cells.set(name, text);
+        used.add(name);
+      }
+    }
+    for (const { name } of columns) {
+      const current = series.get(name);
+      if (current && !isEmpty(current.value) && !isStopped(current)) {
+        cells.set(name, current.value);
+      }
+    }
+    return { device, port, cells };
+  });
+  return {
+    ports: ports.sort((a, b) => compare(a.device, b.device) || compare(a.port, b.port)),
+    columns: [...labelNames.filter((n) => used.has(n)).map(labelColumn), ...columns],
+    issues: unlabelledIssue(unlabelled, labels),
+  };
+}
+
+const labelColumn = (name: string): SeriesColumn => ({ name, type: FieldType.string, config: {} });

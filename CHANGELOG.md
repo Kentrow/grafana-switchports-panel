@@ -8,3 +8,7 @@
 - Layout options: Naming, Rows, Ports per group, Hidden interfaces and Show management port.
 - UniFi switches, over SNMP and from UnPoller: aggregates named as ports, ports of the same name.
 - Lab of simulated Nokia SR Linux switches, with containerlab.
+- Labelled time series, from Prometheus or another source, without a transformation: the ports are made from the series
+  themselves, or the series fill the table of an inventory. Options Ports frame, Series device label, Series port label
+  and Columns.
+- Table with a time: the latest row of each port.

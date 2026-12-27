@@ -1,6 +1,7 @@
 import { buildModel } from './model';
 import { describeLayout } from './testing/describe';
 import { loadFixture } from './testing/fixtures';
+import { series } from './testing/series';
 import { DEFAULT_OPTIONS, DeviceLayout, Port, SwitchPortsOptions } from './types';
 
 const model = (fixture: string, options: Partial<SwitchPortsOptions> = {}) =>
@@ -57,5 +58,29 @@ describe('buildModel', () => {
     const { devices } = model('stack', { rows: 1, hidden: ['Te*'], showManagement: false });
     expect(devices[0].management).toEqual([]);
     expect(devices[0].bands.map((b) => b.blocks.map((k) => k.columns))).toEqual([[48], [48], [48]]);
+  });
+});
+
+describe('labelled series', () => {
+  const status = (instance: string, ifName: string, value: number) =>
+    series('ifOperStatus', { instance, ifName, job: 'snmp' }, value);
+
+  it('draws a front panel from ifOperStatus alone', () => {
+    const names = Array.from({ length: 48 }, (_, i) => `Gi1/0/${i + 1}`);
+    const frames = [...names, 'Te1/1/1'].map((name, i) => status('sw-01', name, 1 + (i % 2)));
+    const { devices, issues } = buildModel(frames, DEFAULT_OPTIONS);
+    expect(devices.map((d) => d.device)).toEqual(['sw-01']);
+    expect(devices[0].bands[0].blocks.map((b) => [b.media, b.columns, b.rows])).toEqual([
+      ['copper', 24, 2],
+      ['cage', 1, 2],
+    ]);
+    expect(portsOf(devices[0]).filter((p) => p.state === 'up')).toHaveLength(25);
+    expect(issues).toEqual([]);
+  });
+
+  it('says what the series lack when none of them can be a port', () => {
+    const { devices, issues } = buildModel([series('up', { instance: 'sw-01' }, 1)], DEFAULT_OPTIONS);
+    expect(devices).toEqual([]);
+    expect(issues.map((i) => i.kind)).toEqual(['no-ports-frame', 'unlabelled-series']);
   });
 });

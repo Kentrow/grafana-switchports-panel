@@ -87,7 +87,10 @@ export interface DeviceLayout {
 
 export type IssueKind =
   | 'no-ports-frame'
+  | 'missing-frame'
   | 'ignored-frame'
+  | 'unlabelled-series'
+  | 'unmatched-series'
   | 'missing-name'
   | 'duplicate'
   | 'unplaced'
@@ -109,10 +112,26 @@ export interface Issue {
 /** Rows of ports; auto: two over 12 ports. */
 export type RowsOption = 'auto' | 1 | 2;
 
+/** Columns of the ports table that the options can map to another field. */
+export const COLUMN_NAMES = [
+  ...['port', 'device', 'status', 'speed', 'type', 'connector', 'mgmt_only', 'ifDescr'],
+  ...['member', 'module', 'number', 'lane'],
+] as const;
+
+/** Field to read for a column of the contract, when it has another name. */
+export type ColumnMapping = Partial<Record<(typeof COLUMN_NAMES)[number], string>>;
+
 /** Options of the panel. Each one comes with the milestone that needs it: see the specification, section 6. */
 export interface SwitchPortsOptions {
+  /** Tables to read, by refId or name; found by their columns when empty. */
+  frames: { ports?: string };
   /** Status values that mean an active link, compared case-insensitively. */
   upValues: string[];
+  /** Labels that name the switch of a series: the first one that the series has. */
+  seriesDeviceLabels: string[];
+  /** Labels that name the port of a series. */
+  seriesPortLabels: string[];
+  columns: ColumnMapping;
   naming: Naming;
   rows: RowsOption;
   /** Ports between two gaps; 0 for none. */
@@ -126,7 +145,11 @@ export interface SwitchPortsOptions {
 }
 
 export const DEFAULT_OPTIONS: SwitchPortsOptions = {
+  frames: {},
   upValues: ['up', '1', 'true', 'active', 'connected'],
+  seriesDeviceLabels: ['device', 'instance', 'host'],
+  seriesPortLabels: ['ifName', 'ifDescr', 'interface'],
+  columns: {},
   naming: 'auto',
   rows: 'auto',
   portsPerGroup: 12,
