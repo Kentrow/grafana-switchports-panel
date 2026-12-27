@@ -37,3 +37,4 @@
 - Links on the name of a switch: those of its column, and those that lead to the same place from all its ports.
 - Options Devices, for the switches to draw and their order, and Port size.
 - The card of a port is no longer cut in a low panel.
+- PoE recipe for snmp_exporter: the state of the ports, and the power that Cisco gives.

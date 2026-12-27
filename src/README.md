@@ -67,6 +67,45 @@ Load of the busiest way, from 0 to 1, with `load` as **Legend**:
 ) * 8 / (ifHighSpeed{instance=~"$device"} * 1e6 > 0)
 ```
 
+### PoE
+
+The default configuration of snmp_exporter has no PoE. Add a module, here for its
+[generator](https://github.com/prometheus/snmp_exporter/tree/main/generator), and scrape the switches with both,
+`module: [if_mib, poe]`:
+
+```yaml
+modules:
+  poe:
+    walk:
+      - POWER-ETHERNET-MIB::pethPsePortDetectionStatus
+      - CISCO-POWER-ETHERNET-EXT-MIB::cpeExtPsePortPwrConsumption # Cisco only
+```
+
+The standard MIB numbers the ports by group and by index, without their `ifName`: the query builds the name again. On a
+Catalyst whose ports are `Gi1/0/1`, the group is the member of the stack:
+
+```promql
+label_replace(
+  label_join(pethPsePortDetectionStatus{instance=~"$device"},
+    "place", "/0/", "pethPsePortGroupIndex", "pethPsePortIndex"),
+  "ifName", "Gi$1", "place", "(.+)")
+```
+
+It draws a bolt on the ports that deliver power, and a red one on those in fault. This MIB has no power per port, only that
+of the whole supply. Cisco gives it in milliwatts, with the same numbers. With `power` as **Legend**, the unit **Watt (W)**
+in an override and `power` in **Colour fields**:
+
+```promql
+label_replace(
+  label_join(cpeExtPsePortPwrConsumption{instance=~"$device"} / 1000 > 0,
+    "place", "/0/", "pethPsePortGroupIndex", "pethPsePortIndex"),
+  "ifName", "Gi$1", "place", "(.+)")
+```
+
+Each vendor chooses these numbers. They were checked with snmp_exporter 0.31 on a recording of a stack of three Catalyst
+2960X, whose power was real and whose states were added by hand. On another model, compare a few ports first: `Gi` and
+`/0/` are to be changed.
+
 ### Table
 
 Only the name of the port is required. The columns are found by name, ignoring case, or chosen in the **Columns**
