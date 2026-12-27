@@ -47,6 +47,14 @@ describe('port card', () => {
     expect(card()).toEqual({ PoE: 'searching' });
   });
 
+  it('gives the long name, unless it is already the name of the port', () => {
+    draw([csvToFrame('port,ifDescr\nGi1/0/1,GigabitEthernet1/0/1\nGigabitEthernet1/0/2,GigabitEthernet1/0/2\n', 'A')]);
+    hover('Gi1/0/1');
+    expect(card()).toEqual({ 'Full name': 'GigabitEthernet1/0/1' });
+    hover('GigabitEthernet1/0/2');
+    expect(screen.getByTestId('port-card')).not.toHaveTextContent('Full name');
+  });
+
   it('lists the other interfaces of the same place', () => {
     draw(loadFixture('shared-cages'));
     hover('Te1/1/1');

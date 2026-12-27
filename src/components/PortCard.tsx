@@ -35,7 +35,7 @@ function cardRows({ port, shared }: DrawnPort, look: PortLook | undefined, conte
   const cell = (column: keyof ColumnMapping) => columnReader(table.frame, column, columns)(port.row);
   const extras = extraFields(table.frame, columns, cardColumns);
   const own: Row[] = [
-    ['Full name', port.descr],
+    ['Full name', port.descr === port.name ? undefined : port.descr],
     ['Description', port.description],
     // The text of a fault, such as err-disabled: IF-MIB has only numbers.
     ['Status', port.state === 'fault' ? toText(cell('status')) : undefined],
