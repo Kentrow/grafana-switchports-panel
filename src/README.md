@@ -55,7 +55,7 @@ ifConnectorPresent{instance=~"$device"}
 For [node_exporter](https://github.com/prometheus/node_exporter) on a Linux switch, query
 `node_network_info{instance=~"$device"}`. The interface is in the label `device` and the states in the labels of the
 metric: set **Series port label** to `device`, and in **Columns**, `status` to `operstate`, `admin_status` to
-`adminstate`.
+`adminstate`. This was only checked on made up series, written from its source code.
 
 Load of the busiest way, from 0 to 1, with `load` as **Legend**:
 
@@ -441,7 +441,8 @@ S5248F,,48,76,2,column,cage,4
 A port out of the blocks of its module is drawn on their right, with a warning.
 
 SONiC numbers the ports by their lanes: `Ethernet0`, `Ethernet4`, `Ethernet8`. The panel sees it alone when every port goes
-by 4 or by 8. When some are broken out, or go one by one, give their blocks with a `step`.
+by 4 or by 8. When some are broken out, or go one by one, give their blocks with a `step`. This was only checked on made up ports, from the
+public port tables of SONiC.
 
 ## Options
 
