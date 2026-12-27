@@ -248,9 +248,10 @@ write('lab.json', 'switch-ports-lab', 'Switch ports lab', [
     { x: 0, y: 0, w: 24, h: 12 },
     {
       datasource: PROMETHEUS,
-      targets: instant(
-        ['ifOperStatus', 'ifAdminStatus', 'ifHighSpeed', 'ifType_info'].map((metric) => `${metric}{job="snmp-lab"}`)
-      ),
+      targets: instant([
+        ...['ifOperStatus', 'ifAdminStatus', 'ifHighSpeed', 'ifType_info'].map((m) => `${m}{job="snmp-lab"}`),
+        'ALERTS{job="snmp-lab", alertstate="firing"}',
+      ]),
     }
   ),
 ]);
