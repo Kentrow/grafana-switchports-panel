@@ -1,0 +1,407 @@
+{
+  "uid": "switch-ports-demo",
+  "title": "From the rack to the port",
+  "tags": [
+    "switch-ports"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "device",
+        "label": "Device",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(ifOperStatus, instance)",
+          "refId": "device"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "current": {
+          "text": "sw-access-01",
+          "value": "sw-access-01"
+        },
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "port",
+        "label": "Port",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(ifOperStatus{instance=~\"$device\"}, ifName)",
+          "refId": "port"
+        },
+        "refresh": 1,
+        "sort": 3,
+        "options": [],
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "type": "custom",
+        "name": "view",
+        "label": "View",
+        "query": "load,power,speed",
+        "current": {
+          "text": "load",
+          "value": "load"
+        },
+        "options": [
+          {
+            "text": "load",
+            "value": "load",
+            "selected": true
+          },
+          {
+            "text": "power",
+            "value": "power",
+            "selected": false
+          },
+          {
+            "text": "speed",
+            "value": "speed",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "kentrow-rackelevation-panel",
+      "title": "Rack",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 20
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "devices",
+          "scenarioId": "csv_content",
+          "csvContent": "device,rack,position,u_height,role,model,status\npatch-01,Wiring closet,12,1,patch-panel,,\nsw-access-01,Wiring closet,11,1,switch,Catalyst 9300-48P,up\npatch-02,Wiring closet,9,1,patch-panel,,\npatch-03,Wiring closet,8,1,patch-panel,,\npatch-04,Wiring closet,7,1,patch-panel,,\nsw-stack-01,Wiring closet,4,3,switch,3 x Catalyst 9300-48P,up\nups-01,Wiring closet,1,2,ups,,up\n"
+        },
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "racks",
+          "scenarioId": "csv_content",
+          "csvContent": "rack,u_height\nWiring closet,12\n"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "use",
+          "expr": "label_replace(avg by (instance) (ifOperStatus{ifName!~\"Vl.*|Po.*\"} == bool 1), \"device\", \"$1\", \"instance\", \"(.+)\")",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "alerts",
+          "expr": "label_replace(ALERTS{alertstate=\"firing\"}, \"device\", \"$1\", \"instance\", \"(.+)\")",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "label": [
+          "name",
+          "value"
+        ],
+        "autoUnitHeight": false,
+        "unitHeight": 20
+      },
+      "transformations": [],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 0.8
+              }
+            ]
+          },
+          "links": [
+            {
+              "title": "Front panel",
+              "url": "/d/switch-ports-demo?var-device=${__data.fields.device}&var-port=$__all&${view:queryparam}"
+            }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "kentrow-switchports-panel",
+      "title": "Front panel",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 18,
+        "h": 11
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "A",
+          "expr": "ifOperStatus{instance=~\"$device\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "B",
+          "expr": "ifAdminStatus{instance=~\"$device\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "C",
+          "expr": "ifHighSpeed{instance=~\"$device\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "ifConnectorPresent{instance=~\"$device\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "ALERTS{instance=~\"$device\", alertstate=\"firing\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "F",
+          "expr": "(\n  rate(ifHCInOctets{instance=~\"$device\"}[5m]) > rate(ifHCOutOctets{instance=~\"$device\"}[5m])\n  or rate(ifHCOutOctets{instance=~\"$device\"}[5m])\n) * 8 / (ifHighSpeed{instance=~\"$device\"} * 1e6 > 0)",
+          "legendFormat": "load",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "G",
+          "expr": "label_replace(\n  label_join(pethPsePortDetectionStatus{instance=~\"$device\"},\n    \"place\", \"/0/\", \"pethPsePortGroupIndex\", \"pethPsePortIndex\"),\n  \"ifName\", \"Gi$1\", \"place\", \"(.+)\")",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "H",
+          "expr": "label_replace(\n  label_join(cpeExtPsePortPwrConsumption{instance=~\"$device\"} / 1000 > 0,\n    \"place\", \"/0/\", \"pethPsePortGroupIndex\", \"pethPsePortIndex\"),\n  \"ifName\", \"Gi$1\", \"place\", \"(.+)\")",
+          "legendFormat": "power",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "valueFields": [
+          "$view"
+        ]
+      },
+      "transformations": [],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "load"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.8
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "power"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "watt"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "continuous-BlYlRd"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "Alerts",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 11,
+        "w": 18,
+        "h": 9
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "alerts",
+          "expr": "ALERTS{alertstate=\"firing\"}",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "options": {},
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "alertname",
+                "instance",
+                "ifName",
+                "severity"
+              ]
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "Port",
+              "url": "/d/switch-ports-demo?var-device=${__data.fields.instance}&var-port=${__data.fields.ifName}&${view:queryparam}"
+            }
+          ]
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "refresh": "10s"
+}

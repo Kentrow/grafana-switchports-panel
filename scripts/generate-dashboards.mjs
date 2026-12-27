@@ -10,6 +10,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(ROOT, 'tests', 'fixtures');
 const DASHBOARDS = join(ROOT, 'provisioning', 'dashboards');
 const EXAMPLES = join(ROOT, 'examples', 'dashboards');
+const DEMO = join(ROOT, 'dev', 'demo');
 const TESTDATA = { type: 'grafana-testdata-datasource', uid: 'trlxrdZVk' };
 const PROMETHEUS = { type: 'prometheus', uid: 'prometheus' };
 const PANEL_TYPE = 'kentrow-switchports-panel';
@@ -69,7 +70,7 @@ function panel(
   };
 }
 
-function write(file, uid, title, panels, templating = []) {
+function write(file, uid, title, panels, templating = [], { directory = DASHBOARDS, ...more } = {}) {
   const dashboard = {
     uid,
     title,
@@ -79,8 +80,9 @@ function write(file, uid, title, panels, templating = []) {
     time: { from: 'now-1h', to: 'now' },
     templating: { list: templating },
     panels,
+    ...more,
   };
-  writeFileSync(join(DASHBOARDS, file), `${JSON.stringify(dashboard, null, 2)}\n`);
+  writeFileSync(join(directory, file), `${JSON.stringify(dashboard, null, 2)}\n`);
 }
 
 /** node_exporter: the interface is in the label device, and the states are labels of node_network_info. */
@@ -281,62 +283,144 @@ const LOAD_QUERY = `(
   or rate(ifHCOutOctets{instance=~"$device"}[5m])
 ) * 8 / (ifHighSpeed{instance=~"$device"} * 1e6 > 0)`;
 
+/** The front panel of the switches of $device, on the metrics of dev/exporter. */
+const liveOptions = {
+  datasource: PROMETHEUS,
+  targets: instant([
+    'ifOperStatus{instance=~"$device"}',
+    'ifAdminStatus{instance=~"$device"}',
+    'ifHighSpeed{instance=~"$device"}',
+    'ifConnectorPresent{instance=~"$device"}',
+    'ALERTS{instance=~"$device", alertstate="firing"}',
+    { expr: LOAD_QUERY, legend: 'load' },
+    poe('pethPsePortDetectionStatus{instance=~"$device"}'),
+    { expr: poe('cpeExtPsePortPwrConsumption{instance=~"$device"} / 1000 > 0'), legend: 'power' },
+  ]),
+  options: { valueFields: ['$view'] },
+  fieldConfig: {
+    overrides: [override('load', LOAD), override('power', { unit: 'watt', color: { mode: 'continuous-BlYlRd' } })],
+  },
+};
+const liveVariables = [
+  {
+    type: 'query',
+    name: 'device',
+    label: 'Device',
+    datasource: PROMETHEUS,
+    query: { query: 'label_values(ifOperStatus, instance)', refId: 'device' },
+    refresh: 1,
+    sort: 1,
+    current: { text: 'sw-access-01', value: 'sw-access-01' },
+    options: [],
+  },
+  {
+    type: 'query',
+    name: 'port',
+    label: 'Port',
+    datasource: PROMETHEUS,
+    query: { query: 'label_values(ifOperStatus{instance=~"$device"}, ifName)', refId: 'port' },
+    refresh: 1,
+    sort: 3,
+    options: [],
+    ...ALL,
+  },
+  customVariable('view', 'View', ['load', 'power', 'speed']),
+];
 write(
   'live.json',
   'switch-ports-live',
   'Switch ports live (Prometheus)',
+  [panel(1, '$device', { x: 0, y: 0, w: 24, h: 12 }, liveOptions)],
+  liveVariables
+);
+
+// The demo of docker-compose.demo.yaml: a click on a switch of the rack opens its front panel, and an alert its port.
+const RACK = `device,rack,position,u_height,role,model,status
+patch-01,Wiring closet,12,1,patch-panel,,
+sw-access-01,Wiring closet,11,1,switch,Catalyst 9300-48P,up
+patch-02,Wiring closet,9,1,patch-panel,,
+patch-03,Wiring closet,8,1,patch-panel,,
+patch-04,Wiring closet,7,1,patch-panel,,
+sw-stack-01,Wiring closet,4,3,switch,3 x Catalyst 9300-48P,up
+ups-01,Wiring closet,1,2,ups,,up
+`;
+const RACKS = 'rack,u_height\nWiring closet,12\n';
+const demoLink = (title, query) => ({ title, url: `/d/switch-ports-demo?${query}&\${view:queryparam}` });
+const byDevice = (expr) => `label_replace(${expr}, "device", "$1", "instance", "(.+)")`;
+const table = (refId, expr) => ({
+  datasource: PROMETHEUS,
+  refId,
+  expr,
+  instant: true,
+  range: false,
+  format: 'table',
+});
+write(
+  'demo.json',
+  'switch-ports-demo',
+  'From the rack to the port',
   [
-    panel(
-      1,
-      '$device',
-      { x: 0, y: 0, w: 24, h: 12 },
-      {
-        datasource: PROMETHEUS,
-        targets: instant([
-          'ifOperStatus{instance=~"$device"}',
-          'ifAdminStatus{instance=~"$device"}',
-          'ifHighSpeed{instance=~"$device"}',
-          'ifConnectorPresent{instance=~"$device"}',
-          'ALERTS{instance=~"$device", alertstate="firing"}',
-          { expr: LOAD_QUERY, legend: 'load' },
-          poe('pethPsePortDetectionStatus{instance=~"$device"}'),
-          { expr: poe('cpeExtPsePortPwrConsumption{instance=~"$device"} / 1000 > 0'), legend: 'power' },
-        ]),
-        options: { valueFields: ['$view'] },
-        fieldConfig: {
-          overrides: [
-            override('load', LOAD),
-            override('power', { unit: 'watt', color: { mode: 'continuous-BlYlRd' } }),
+    {
+      ...panel(
+        1,
+        'Rack',
+        { x: 0, y: 0, w: 6, h: 20 },
+        {
+          datasource: { type: 'datasource', uid: '-- Mixed --' },
+          targets: [
+            { datasource: TESTDATA, refId: 'devices', scenarioId: 'csv_content', csvContent: RACK },
+            { datasource: TESTDATA, refId: 'racks', scenarioId: 'csv_content', csvContent: RACKS },
+            {
+              datasource: PROMETHEUS,
+              refId: 'use',
+              expr: byDevice('avg by (instance) (ifOperStatus{ifName!~"Vl.*|Po.*"} == bool 1)'),
+              instant: true,
+              range: false,
+              format: 'time_series',
+            },
+            table('alerts', byDevice('ALERTS{alertstate="firing"}')),
           ],
-        },
-      }
-    ),
+          // The share of the ports that are in use, in the column that this panel names Value.
+          options: { label: ['name', 'value'], autoUnitHeight: false, unitHeight: 20 },
+          fieldConfig: {
+            defaults: {
+              unit: 'percentunit',
+              thresholds: thresholds(['green'], ['orange', 0.8]),
+              links: [demoLink('Front panel', 'var-device=${__data.fields.device}&var-port=$__all')],
+            },
+          },
+        }
+      ),
+      type: 'kentrow-rackelevation-panel',
+    },
+    panel(2, 'Front panel', { x: 6, y: 0, w: 18, h: 11 }, liveOptions),
+    {
+      ...panel(
+        3,
+        'Alerts',
+        { x: 6, y: 11, w: 18, h: 9 },
+        {
+          datasource: PROMETHEUS,
+          targets: [table('alerts', 'ALERTS{alertstate="firing"}')],
+          transformations: [
+            {
+              id: 'filterFieldsByName',
+              options: { include: { names: ['alertname', 'instance', 'ifName', 'severity'] } },
+            },
+          ],
+          fieldConfig: {
+            defaults: {
+              links: [demoLink('Port', 'var-device=${__data.fields.instance}&var-port=${__data.fields.ifName}')],
+            },
+          },
+        }
+      ),
+      type: 'table',
+    },
   ],
-  [
-    {
-      type: 'query',
-      name: 'device',
-      label: 'Device',
-      datasource: PROMETHEUS,
-      query: { query: 'label_values(ifOperStatus, instance)', refId: 'device' },
-      refresh: 1,
-      sort: 1,
-      current: { text: 'sw-access-01', value: 'sw-access-01' },
-      options: [],
-    },
-    {
-      type: 'query',
-      name: 'port',
-      label: 'Port',
-      datasource: PROMETHEUS,
-      query: { query: 'label_values(ifOperStatus{instance=~"$device"}, ifName)', refId: 'port' },
-      refresh: 1,
-      sort: 3,
-      options: [],
-      ...ALL,
-    },
-    customVariable('view', 'View', ['load', 'power', 'speed']),
-  ]
+  liveVariables,
+  // The alerts are refreshed: they come half a minute after the start of Prometheus.
+  { directory: DEMO, refresh: '10s' }
 );
 
 write('lab.json', 'switch-ports-lab', 'Switch ports lab', [

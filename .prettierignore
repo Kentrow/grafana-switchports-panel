@@ -2,3 +2,4 @@
 provisioning/dashboards/*.json
 tests/fixtures/
 examples/dashboards/*.json
+dev/demo/*.json

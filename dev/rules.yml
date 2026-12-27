@@ -7,3 +7,13 @@ groups:
           severity: critical
         annotations:
           summary: Uplink {{ $labels.ifName }} of {{ $labels.instance }} down
+      # The PoE tables know the member and the number of a port, not its name: see the README.
+      - alert: PoeFault
+        expr: |
+          label_replace(
+            label_join(pethPsePortDetectionStatus == 4, "place", "/0/", "pethPsePortGroupIndex", "pethPsePortIndex"),
+            "ifName", "Gi$1", "place", "(.+)")
+        labels:
+          severity: warning
+        annotations:
+          summary: PoE of {{ $labels.ifName }} of {{ $labels.instance }} in fault

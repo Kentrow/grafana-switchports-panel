@@ -1,0 +1,14 @@
+# The demo: a rack, drawn by the Rack elevation panel of the catalog, whose switches open their front panel. Apart from the
+# dev stack, since that panel needs Grafana 13.2 or later. `npm run server:demo` starts it in place of the dev stack.
+services:
+  grafana:
+    build:
+      args:
+        grafana_version: ${GRAFANA_VERSION:-13.4.0}
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: kentrow-rackelevation-panel@1.2.0
+    # Its own dashboard, and not those of the e2e tests.
+    volumes: !override
+      - ./dist:/var/lib/grafana/plugins/kentrow-switchports-panel
+      - ./provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./dev/demo:/etc/grafana/provisioning/dashboards

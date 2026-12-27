@@ -3,8 +3,7 @@
 The front panel of your switches, port by port, laid out from the interface names and coloured by link state or by any
 metric.
 
-**Work in progress**: the drawing, the data and the navigation are there. The recipes for NetBox, PoE and Zabbix come
-next.
+**Work in progress**: the drawing, the data, the navigation and the recipes are there. The panel is not published yet.
 
 ## Requirements
 
@@ -347,6 +346,18 @@ A single link is followed directly, several open a menu.
 The name of a switch opens the data links that lead to the same place from all its ports, such as
 `/d/switch?var-device=${__data.fields.device}`. In a table, an override **Fields with name** on its column gives it links of
 its own.
+
+### From a rack
+
+With the [Rack elevation](https://grafana.com/grafana/plugins/kentrow-rackelevation-panel/) panel, which needs Grafana 13.2
+or later, a click on a switch of the rack opens its front panel. Give the rack this data link:
+
+```text
+/d/switch-ports?var-device=${__data.fields.device}&var-port=$__all
+```
+
+It also works between two panels of one dashboard. `var-port=$__all` clears the highlight that the previous switch may have
+left, when the variable `port` has the option **Include All**.
 
 ## Highlight
 

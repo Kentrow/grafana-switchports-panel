@@ -10,7 +10,7 @@ metric. Data comes from any source that returns a table or labelled series.
 - The colour shows the link, or any metric: load, speed, errors, PoE, VLAN. Active alerts put a badge on their port.
 - A card on hover, data links on click, highlight of a port from a dashboard variable, keyboard navigation.
 
-**Work in progress**: the panel is not published yet, and its recipes are being checked one by one.
+**Work in progress**: the panel is not published yet.
 
 **[User documentation](src/README.md)**: it is also the page of the plugin in the Grafana catalog.
 
@@ -27,6 +27,10 @@ docker compose up
 Then open <http://localhost:3000> (anonymous access, no login) and the dashboards tagged `switch-ports`. Everything
 comes from TestData and from the Prometheus and exporter containers of `docker-compose.yaml`: no account, no external
 service.
+
+`npm run server:demo` starts another dashboard instead, **From the rack to the port**: a rack of the
+[Rack elevation](https://grafana.com/grafana/plugins/kentrow-rackelevation-panel/) panel, downloaded from the catalog, whose
+switches open their front panel, and a list of alerts that lead to their port. It runs on Grafana 13.4.
 
 ## Example dashboards
 

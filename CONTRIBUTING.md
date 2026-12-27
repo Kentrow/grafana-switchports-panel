@@ -20,6 +20,8 @@ npm run test       # unit tests, watch mode; npm run test:ci for one run
 npm run test:perf  # performance budgets of large.csv, run apart and in band
 npm run e2e        # Playwright tests against the running server
 npm run e2e:visual # screenshots compared with their baselines, in Docker; e2e:visual:update accepts a change
+npm run server:demo # the demo with the Rack elevation panel, on Grafana 13.4, in place of the dev stack
+npm run e2e:demo   # its Playwright test, against that server
 ```
 
 Changes to `src/plugin.json` need a restart of the Grafana server. The server runs the oldest Grafana version the
@@ -54,8 +56,8 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
 - `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the placement, `data.json`,
   the states and the labelled series, `views.json`, the colours, the alerts and the links, and `navigation.json`, the
   highlight, the keyboard and the layouts, for the e2e tests; `live.json`, the Prometheus recipe on the metrics of
-  `dev/exporter`; and `lab.json`, the switches of `lab/`. It also writes the dashboard to import of `examples/dashboards/`.
-- Never edit the generated fixtures, `provisioning/dashboards/*.json` or `examples/dashboards/*.json` by hand: change the scripts of `scripts/` and
+  `dev/exporter`; and `lab.json`, the switches of `lab/`. It also writes the dashboard to import of `examples/dashboards/`, and that of the demo stack, `dev/demo/demo.json`.
+- Never edit the generated fixtures, `provisioning/dashboards/*.json`, `examples/dashboards/*.json` or `dev/demo/demo.json` by hand: change the scripts of `scripts/` and
   run them. The CI fails when the committed files differ from what the scripts write.
 
 ## Commit messages

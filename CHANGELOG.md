@@ -44,3 +44,4 @@
 - A column `ifSpeed`, in bit/s, gives the speed of the ports.
 - Zabbix recipe: a table of the ports, and the problems as alerts.
 - LibreNMS recipe: the ports of a switch and its active alerts, from its API.
+- Demo stack with the Rack elevation panel: from the rack to the switch, then from an alert to its port.
