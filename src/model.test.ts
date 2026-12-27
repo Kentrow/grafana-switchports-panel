@@ -25,6 +25,12 @@ const portsOf = ({ management, bands, unplaced }: DeviceLayout): Port[] => [
     }),
 ];
 
+/** Options of the recipe of node_exporter. */
+const NODE_EXPORTER: Partial<SwitchPortsOptions> = {
+  seriesPortLabels: ['device'],
+  columns: { status: 'operstate', admin_status: 'adminstate', description: 'ifalias' },
+};
+
 const FIXTURES = [
   ...['quick-start', 'stack', 'chassis', 'breakout', 'zero-based', 'shared-cages', 'restarted-numbers', 'noise'],
   ...['fastpath', 'unpoller', 'states'],
@@ -82,5 +88,38 @@ describe('labelled series', () => {
     const { devices, issues } = buildModel([series('up', { instance: 'sw-01' }, 1)], DEFAULT_OPTIONS);
     expect(devices).toEqual([]);
     expect(issues.map((i) => i.kind)).toEqual(['no-ports-frame', 'unlabelled-series']);
+  });
+
+  const statesOf = (devices: DeviceLayout[]) =>
+    devices.flatMap(portsOf).map(({ name, state, speed, type }) => [name, state, speed, type]);
+
+  it('draws the same front panel from the series of a switch as from its table', () => {
+    const [fromSeries, fromTable] = ['lab-prometheus-auto', 'lab-nokia-ixr-d2l'].map((f) => model(`captures/${f}`));
+    expect(statesOf(fromSeries.devices)).toEqual(statesOf(fromTable.devices));
+    expect(fromSeries.devices[0].bands[0].blocks.map((b) => b.columns)).toEqual(
+      fromTable.devices[0].bands[0].blocks.map((b) => b.columns)
+    );
+    expect(fromSeries.issues.map((i) => i.level)).not.toContain('warning');
+  });
+
+  it('gives the states of the series to the ports of an inventory', () => {
+    const { devices, issues } = model('inventory');
+    expect(describeLayout({ devices, issues })).toMatchSnapshot();
+    const states = new Map(devices.flatMap(portsOf).map((p) => [p.name, p.state]));
+    expect(['1', '3', '9', '24'].map((n) => states.get(`GigabitEthernet1/0/${n}`))).toEqual([
+      ...['up', 'down', 'disabled', 'unknown'],
+    ]);
+    // Known from the series only.
+    expect(states.get('Te1/1/4')).toBe('up');
+  });
+
+  it('reads node_exporter, where the label device is the interface', () => {
+    const { devices, issues } = model('node-exporter', NODE_EXPORTER);
+    expect(describeLayout({ devices, issues })).toMatchSnapshot();
+    expect(devices.map((d) => d.device)).toEqual(['leaf01:9100']);
+    const states = new Map(devices.flatMap(portsOf).map((p) => [p.name, p.state]));
+    expect(['swp1', 'swp2', 'swp29s0', 'swp29s1', 'swp31', 'swp32'].map((n) => states.get(n))).toEqual([
+      ...['down', 'up', 'down', 'up', 'disabled', 'down'],
+    ]);
   });
 });

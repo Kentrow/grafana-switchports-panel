@@ -1,7 +1,7 @@
 // Writes the provisioned dashboards from tests/fixtures, so that they never drift from the fixtures of the unit tests.
-// Each CSV file becomes a TestData "CSV content" query whose refId is the file name. Run with `npm run dashboards`;
+// Each CSV file becomes a TestData "CSV content" query whose refId is the file name, each JSON file raw frames. Run with `npm run dashboards`;
 // the CI fails when the committed dashboards differ from what this script writes.
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,23 +12,19 @@ const TESTDATA = { type: 'grafana-testdata-datasource', uid: 'trlxrdZVk' };
 const PROMETHEUS = { type: 'prometheus', uid: 'prometheus' };
 const PANEL_TYPE = 'kentrow-switchports-panel';
 
-/** TestData queries for a fixture: name.csv, or every CSV file of the name/ directory. */
+/** TestData queries for a fixture: the CSV content of name.csv, or the frames of name.json, a query per refId. */
 function queries(fixture) {
   const path = join(FIXTURES, fixture);
-  const files = statSync(path, { throwIfNoEntry: false })?.isDirectory()
-    ? readdirSync(path)
-        .filter((f) => f.endsWith('.csv'))
-        .sort()
-        .map((f) => join(path, f))
-    : [`${path}.csv`];
-  return files.map((file) => ({
+  if (!existsSync(`${path}.json`)) {
+    const csvContent = readFileSync(`${path}.csv`, 'utf8');
+    return [{ datasource: TESTDATA, refId: fixture, scenarioId: 'csv_content', csvContent }];
+  }
+  const { frames } = JSON.parse(readFileSync(`${path}.json`, 'utf8'));
+  return [...new Set(frames.map((f) => f.schema.refId))].map((refId) => ({
     datasource: TESTDATA,
-    refId: file
-      .split('/')
-      .pop()
-      .replace(/\.csv$/, ''),
-    scenarioId: 'csv_content',
-    csvContent: readFileSync(file, 'utf8'),
+    refId,
+    scenarioId: 'raw_frame',
+    rawFrameContent: JSON.stringify(frames.filter((f) => f.schema.refId === refId)),
   }));
 }
 
@@ -71,6 +67,12 @@ function write(file, uid, title, panels, templating = []) {
   writeFileSync(join(DASHBOARDS, file), `${JSON.stringify(dashboard, null, 2)}\n`);
 }
 
+/** node_exporter: the interface is in the label device, and the states are labels of node_network_info. */
+const NODE_EXPORTER = {
+  seriesPortLabels: ['device'],
+  columns: { status: 'operstate', admin_status: 'adminstate', description: 'ifalias' },
+};
+
 /** Fixtures of the rules, each with the height of its panel, and its options. */
 const RULES = [
   ['Stack', 'stack', 11],
@@ -83,6 +85,9 @@ const RULES = [
   ['Aggregates named as ports', 'fastpath', 9],
   ['UnPoller', 'unpoller', 9],
   ['States', 'states', 6, { expectedUp: 'expected' }],
+  ['Prometheus series', 'captures/lab-prometheus-auto', 6],
+  ['Inventory and series', 'inventory', 6],
+  ['node_exporter', 'node-exporter', 6, NODE_EXPORTER],
 ];
 
 let y = 14;

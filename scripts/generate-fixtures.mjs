@@ -229,3 +229,102 @@ write('states', [
   'device,port,status,admin_status,expected,description',
   ...STATES.map((s) => ['sw-01', ...s].join(',')),
 ]);
+
+/** Labelled series as Prometheus gives them, one per frame. Without a metric, the result of a calculation. */
+const time = { name: 'Time', type: 'time' };
+const AT = Date.UTC(2026, 11, 27, 12);
+const seriesFrame = (refId, metric, labels, value, legend) => ({
+  schema: {
+    refId,
+    meta: { type: 'numeric-multi' },
+    fields: [
+      time,
+      {
+        name: metric ?? 'Value',
+        type: 'number',
+        labels: metric ? { __name__: metric, ...labels } : labels,
+        config: legend ? { displayNameFromDS: legend } : {},
+      },
+    ],
+  },
+  data: { values: [[AT], [value]] },
+});
+const writeFrames = (file, frames) =>
+  writeFileSync(
+    join(FIXTURES, `${file}.json`),
+    `{"frames":[\n${frames.map((f) => JSON.stringify(f)).join(',\n')}\n]}\n`
+  );
+
+// A Linux switch seen by node_exporter: the interface is in the label device and the machine in instance, and the info
+// metric tells the states in its labels.
+const LINUX = [
+  ['eth0', 'up', 'up', 1000],
+  ...Array.from({ length: 28 }, (_, i) => [`swp${i + 1}`, i % 4 ? 'up' : 'down', 'up', i % 4 ? 100000 : 0]),
+  ...[29, 30].flatMap((n) => [0, 1, 2, 3].map((l) => [`swp${n}s${l}`, l ? 'up' : 'down', 'up', l ? 25000 : 0])),
+  ['swp31', 'down', 'down', 0],
+  ['swp32', 'lowerlayerdown', 'up', 0],
+  ['lo', 'unknown', 'up', 0],
+  ['bond1', 'up', 'up', 50000],
+  ['bridge', 'up', 'up', 0],
+];
+writeFrames('node-exporter', [
+  ...LINUX.map(([device, operstate, adminstate]) =>
+    seriesFrame(
+      'A',
+      'node_network_info',
+      {
+        adminstate,
+        device,
+        ifalias: device === 'swp2' ? 'Server 1' : '',
+        instance: 'leaf01:9100',
+        job: 'node',
+        operstate,
+      },
+      1
+    )
+  ),
+  ...LINUX.map(([device, , , speed]) =>
+    seriesFrame('B', undefined, { device, instance: 'leaf01:9100', job: 'node' }, speed, 'speed')
+  ),
+]);
+
+// An inventory as NetBox gives it, with the long names, and the states in the series of snmp_exporter, short names. The
+// inventory does not know the last cage, and the switch does not answer for port 24.
+const long = (n) => (n <= 24 ? `GigabitEthernet1/0/${n}` : `TenGigabitEthernet1/1/${n - 24}`);
+const short = (n) => (n <= 24 ? `Gi1/0/${n}` : `Te1/1/${n - 24}`);
+const numbers = Array.from({ length: 28 }, (_, i) => i + 1);
+const netbox = numbers.slice(0, 27);
+const labelsOf = (n) => ({
+  ifDescr: long(n),
+  ifIndex: String(10100 + n),
+  ifName: short(n),
+  instance: 'sw-hq-02',
+  job: 'snmp',
+});
+writeFrames('inventory', [
+  {
+    schema: {
+      refId: 'netbox',
+      fields: ['device', 'port', 'type', 'enabled', 'mgmt_only', 'description'].map((name) => ({
+        name,
+        type: ['enabled', 'mgmt_only'].includes(name) ? 'boolean' : 'string',
+      })),
+    },
+    data: {
+      values: [
+        ['sw-hq-02', ...netbox.map(() => 'sw-hq-02')],
+        ['GigabitEthernet0/0', ...netbox.map(long)],
+        ['1000base-t', ...netbox.map((n) => (n <= 24 ? '1000base-t' : '10gbase-x-sfpp'))],
+        [true, ...netbox.map((n) => n % 9 !== 0)],
+        [true, ...netbox.map(() => false)],
+        ['', ...netbox.map((n) => (n % 4 === 1 ? `Desk ${n}` : ''))],
+      ],
+    },
+  },
+  ...numbers
+    .filter((n) => n !== 24)
+    .map((n) => seriesFrame('ifOperStatus', 'ifOperStatus', labelsOf(n), n % 3 && n % 9 ? 1 : 2)),
+  ...numbers
+    .filter((n) => n !== 24)
+    .map((n) => seriesFrame('ifHighSpeed', 'ifHighSpeed', labelsOf(n), n % 3 && n % 9 ? (n <= 24 ? 1000 : 10000) : 0)),
+]);
