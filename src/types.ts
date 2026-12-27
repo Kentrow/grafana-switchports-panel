@@ -104,12 +104,31 @@ export interface Issue {
   device?: string;
 }
 
+/** Rows of ports; auto: two over 12 ports. */
+export type RowsOption = 'auto' | 1 | 2;
+
 /** Options of the panel. Each one comes with the milestone that needs it: see the specification, section 6. */
 export interface SwitchPortsOptions {
+  /** Status values that mean an active link, compared case-insensitively. */
+  upValues: string[];
+  naming: Naming;
+  rows: RowsOption;
+  /** Ports between two gaps; 0 for none. */
+  portsPerGroup: number;
+  /** Names of interfaces to leave out, * allowed. */
+  hidden: string[];
+  /** Management port apart, on the left. */
+  showManagement: boolean;
   /** Tooltip on hover and on focus. */
   tooltip: boolean;
 }
 
 export const DEFAULT_OPTIONS: SwitchPortsOptions = {
+  upValues: ['up', '1', 'true', 'active', 'connected'],
+  naming: 'auto',
+  rows: 'auto',
+  portsPerGroup: 12,
+  hidden: [],
+  showManagement: true,
   tooltip: true,
 };

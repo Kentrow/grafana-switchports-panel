@@ -1,7 +1,7 @@
 import { interfaceKind } from '../naming/kind';
 import { MAX_LANES, readNames } from '../naming/read';
 import { tokenize } from '../naming/tokens';
-import { DeviceLayout, Issue, Naming, Port } from '../types';
+import { DeviceLayout, Issue, Naming, Port, RowsOption } from '../types';
 import { buildBands } from './bands';
 import {
   ambiguousIssue,
@@ -18,7 +18,7 @@ import { Placed, SlotNotes } from './slots';
 export interface PlaceOptions {
   naming: Naming;
   /** Rows of the ports; auto: two over 12 ports. */
-  rows: 'auto' | 1 | 2;
+  rows: RowsOption;
   /** Interfaces to leave out, * allowed, ignoring case. */
   hidden: string[];
   showManagement: boolean;

@@ -1,4 +1,4 @@
-import { Band, Block, Media, Port } from '../types';
+import { Band, Block, Media, Port, RowsOption } from '../types';
 import { buildBlock, Placed, SlotNotes } from './slots';
 
 /** Up to this many ports, a module is a small one, on one row. */
@@ -11,7 +11,7 @@ const UPLINKS_AFTER = [
 ];
 
 interface BandContext {
-  rows: 'auto' | 1 | 2;
+  rows: RowsOption;
   /** Number of the first port of the device: 0 when it has a port 0, else 1. */
   origin: number;
   firstLane: number;
