@@ -6,7 +6,7 @@ import { DrawnBand, laneGrid } from '../layout/geometry';
 import { Block, Port, Slot } from '../types';
 import { LabelOf } from './portLabel';
 import { PortLook } from './portLook';
-import { Box, emphasisOf, getPortStyles, KeyboardRole, PortShape, PortStyles } from './PortShape';
+import { Box, emphasisOf, getPortStyles, KeyboardRole, MANAGEMENT_LABEL, PortShape, PortStyles } from './PortShape';
 
 /** Space around the ports of a band, in pixels. */
 export const BAND_PADDING = 6;
@@ -140,7 +140,7 @@ export const Faceplate = memo(function Faceplate({
           key={port.name}
           port={port}
           box={box(Math.floor(i / rows), i % rows)}
-          label={labelOf(port, 'M', looks.get(port))}
+          label={labelOf(port, MANAGEMENT_LABEL, looks.get(port))}
           cage={false}
           look={looks.get(port)}
           titled={titled}

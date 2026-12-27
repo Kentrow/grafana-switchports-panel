@@ -10,11 +10,17 @@ const PAGES = [
   { fileName: 'dashboard.json', height: 2200, panels: { stack: 'Stack', breakout: 'Broken out ports' } },
   { fileName: 'data.json', height: 900, panels: { states: 'States' } },
   { fileName: 'views.json', height: 900, panels: { load: 'Views', alerts: 'Alerts' }, card: 'port-Te1/1/1' },
-  { fileName: 'views.json', height: 900, panels: { vlan: 'Views' }, view: 'vlan' },
+  { fileName: 'views.json', height: 900, panels: { vlan: 'Views' }, variables: { 'var-view': 'vlan' } },
+  {
+    fileName: 'navigation.json',
+    height: 1400,
+    panels: { highlight: 'Stack', layouts: 'Layouts' },
+    variables: { 'var-port': 'sw-stack-01:Gi2/0/1*' },
+  },
 ];
 
 for (const theme of ['dark', 'light']) {
-  for (const { fileName, height, panels, view, card } of PAGES) {
+  for (const { fileName, height, panels, variables, card } of PAGES) {
     test(`draws ${Object.keys(panels).join(' and ')} as before, ${theme} theme`, async ({
       gotoDashboardPage,
       readProvisionedDashboard,
@@ -22,7 +28,7 @@ for (const theme of ['dark', 'light']) {
     }) => {
       await page.setViewportSize({ width: 1280, height });
       const { uid } = await readProvisionedDashboard({ fileName });
-      const queryParams = new URLSearchParams({ theme, ...(view && { 'var-view': view }) });
+      const queryParams = new URLSearchParams({ theme, ...variables });
       const dashboardPage = await gotoDashboardPage({ uid, queryParams });
       await page.evaluate(() => document.fonts.ready);
       for (const [name, title] of Object.entries(panels)) {

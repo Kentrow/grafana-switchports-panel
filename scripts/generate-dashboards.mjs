@@ -1,7 +1,7 @@
 // Writes the provisioned dashboards from tests/fixtures, so that they never drift from the fixtures of the unit tests.
 // Each CSV file becomes a TestData "CSV content" query whose refId is the file name, each JSON file raw frames. Run with `npm run dashboards`;
 // the CI fails when the committed dashboards differ from what this script writes.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,9 +12,18 @@ const TESTDATA = { type: 'grafana-testdata-datasource', uid: 'trlxrdZVk' };
 const PROMETHEUS = { type: 'prometheus', uid: 'prometheus' };
 const PANEL_TYPE = 'kentrow-switchports-panel';
 
-/** TestData queries for a fixture: the CSV content of name.csv, or the frames of name.json, a query per refId. */
+/**
+ * TestData queries for a fixture: the CSV content of name.csv, the frames of name.json, a query per refId, or a query per
+ * file of the name/ directory.
+ */
 function queries(fixture) {
   const path = join(FIXTURES, fixture);
+  if (statSync(path, { throwIfNoEntry: false })?.isDirectory()) {
+    return readdirSync(path)
+      .sort()
+      .flatMap((file) => queries(`${fixture}/${file.replace(/\.csv$/, '')}`))
+      .map((query) => ({ ...query, refId: query.refId.split('/').pop() }));
+  }
   if (!existsSync(`${path}.json`)) {
     const csvContent = readFileSync(`${path}.csv`, 'utf8');
     return [{ datasource: TESTDATA, refId: fixture, scenarioId: 'csv_content', csvContent }];
@@ -89,6 +98,7 @@ const PLACEMENT = [
   ['Noise', 'noise', 8],
   ['Aggregates named as ports', 'fastpath', 9],
   ['UnPoller', 'unpoller', 9],
+  ['SONiC', 'sonic', 6],
 ];
 
 /** Fixtures of the states and of the labelled series. */
@@ -146,6 +156,27 @@ const LOAD = {
   thresholds: thresholds(['green'], ['orange', 0.5], ['red', 0.8]),
 };
 
+/** A variable with a fixed list of values. */
+const customVariable = (name, label, values, more = {}) => ({
+  type: 'custom',
+  name,
+  label,
+  query: values.join(','),
+  current: { text: values[0], value: values[0] },
+  options: values.map((value, i) => ({ text: value, value, selected: i === 0 })),
+  ...more,
+});
+/** Every value of a variable, as Grafana saves it. */
+const ALL = { includeAll: true, multi: true, current: { text: ['All'], value: ['$__all'] } };
+const highlightVariable = {
+  type: 'textbox',
+  name: 'port',
+  label: 'Port',
+  query: '',
+  current: { text: '', value: '' },
+  options: [],
+};
+
 const views = ['load', 'speed', 'vlan', 'poe_status'];
 write(
   'views.json',
@@ -193,16 +224,49 @@ write(
       }
     ),
   ],
+  [customVariable('view', 'View', views)]
+);
+
+// The highlight of $port, the keyboard, the links of the switches, and the layouts table for the switches of $device.
+const LAYOUT_DEVICES = ['dell-s5248f', 'arista-7050cx3', 'sw-desk-01', 'sw-pair-01'];
+write(
+  'navigation.json',
+  'switch-ports-navigation',
+  'Switch ports navigation',
   [
-    {
-      type: 'custom',
-      name: 'view',
-      label: 'View',
-      query: views.join(','),
-      current: { text: views[0], value: views[0] },
-      options: views.map((value, i) => ({ text: value, value, selected: i === 0 })),
-    },
-  ]
+    panel(
+      1,
+      'Switch',
+      { x: 0, y: 0, w: 24, h: 6 },
+      {
+        targets: queries('views'),
+        options: { valueFields: ['load'] },
+        fieldConfig: {
+          defaults: { links: [PORT_LINK] },
+          overrides: [
+            override('load', LOAD),
+            override('device', { links: [link('Switch', 'var-device=${__value.raw}')] }),
+          ],
+        },
+      }
+    ),
+    panel(
+      2,
+      'Stack',
+      { x: 0, y: 6, w: 24, h: 9 },
+      {
+        targets: queries('stack'),
+        fieldConfig: { defaults: { links: [PORT_LINK, link('Switch', 'var-device=${__data.fields.device}')] } },
+      }
+    ),
+    panel(
+      3,
+      'Layouts',
+      { x: 0, y: 15, w: 24, h: 16 },
+      { targets: queries('layouts'), options: { devices: ['$device'] } }
+    ),
+  ],
+  [highlightVariable, customVariable('device', 'Device', LAYOUT_DEVICES, ALL)]
 );
 
 write(
@@ -237,6 +301,17 @@ write(
       sort: 1,
       current: { text: 'sw-access-01', value: 'sw-access-01' },
       options: [],
+    },
+    {
+      type: 'query',
+      name: 'port',
+      label: 'Port',
+      datasource: PROMETHEUS,
+      query: { query: 'label_values(ifOperStatus{instance=~"$device"}, ifName)', refId: 'port' },
+      refresh: 1,
+      sort: 3,
+      options: [],
+      ...ALL,
     },
   ]
 );

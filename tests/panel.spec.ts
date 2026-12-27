@@ -115,7 +115,7 @@ test('marks the alerts, and gives the choice between the links of a port made of
   const { uid } = await readProvisionedDashboard({ fileName: 'views.json' });
   const dashboardPage = await gotoDashboardPage({ uid });
   const panel = dashboardPage.getPanelByTitle('Alerts').locator;
-  await expect(panel.getByTestId('port-Gi1/0/7').locator('[data-mark="alert"]')).toHaveText('2');
+  await expect(panel.locator('[data-alerts-of="Gi1/0/7"]')).toHaveText('2');
   await expect(panel.getByTestId('device-alerts-sw-hq-03')).toContainText('HighTemperature');
   await panel.getByTestId('port-Gi1/0/7').click();
   // An item of the menu is a link in Grafana 12, a menu item in Grafana 13.

@@ -251,6 +251,14 @@ describe('keyboard', () => {
     expect(focused()).toBe('Gi1/0/1');
   });
 
+  it('closes the menu with an Escape that comes before the menu has the focus', () => {
+    draw(loadFixture('views'), {}, [DETAILS, { title: 'Other', url: '/d/other' }]);
+    focus('Gi1/0/1');
+    press('Enter');
+    fireEvent.keyDown(port('Gi1/0/1'), { key: 'Escape' });
+    expect(screen.queryByRole('menuitem')).toBeNull();
+  });
+
   it('leaves alone the ports that have neither a card nor a link', () => {
     draw(loadFixture('views'), { tooltip: false });
     expect(stops()).toEqual([]);

@@ -77,6 +77,15 @@ describe('SwitchPanel', () => {
     expect(name('2')).toBe('2: no link');
   });
 
+  it('names a port with what is written on it: a voice command says what is seen', () => {
+    draw('views', { label: 'vlan' });
+    expect(screen.getByTestId('port-Gi1/0/2')).toHaveAttribute('aria-label', 'Gi1/0/2: link up, 10');
+    // The number of the alerts is in the name, in words, and not in the text of the port.
+    draw('alerts');
+    expect(screen.getAllByTestId('port-Gi1/0/7')[1].querySelector('text')?.textContent).toBe('7');
+    expect(screen.getAllByTestId('port-Gi1/0/7')[1]).toHaveTextContent(/^7$/);
+  });
+
   it('draws the missing numbers without a port', () => {
     draw('noise');
     expect(document.querySelectorAll('[data-empty]')).toHaveLength(4);
@@ -155,7 +164,9 @@ describe('SwitchPanel', () => {
       return render(<SwitchPanel {...panelProps([csvToFrame(PORTS, 'A'), table])} />);
     };
     const mark = (name: string, kind: string) =>
-      screen.getByTestId(`port-${name}`).querySelector(`[data-mark="${kind}"]`);
+      kind === 'alert'
+        ? document.querySelector(`[data-alerts-of="${name}"]`)
+        : screen.getByTestId(`port-${name}`).querySelector(`[data-mark="${kind}"]`);
 
     it('counts the alerts of a port, and tells when one is critical', () => {
       drawAlerts('LinkFlap,sw-01,Gi1/0/1,warning', 'Errors,sw-01,Gi1/0/1,critical', 'Errors,sw-01,Gi1/0/3,warning');

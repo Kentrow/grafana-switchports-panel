@@ -1,7 +1,7 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2, LinkModel } from '@grafana/data';
-import { ContextMenu, linkModelToContextMenuItems, MenuItem, useStyles2 } from '@grafana/ui';
+import { ContextMenu, linkModelToContextMenuItems, MenuItem, Portal, useStyles2 } from '@grafana/ui';
 import { cardPosition, DrawnBand } from '../layout/geometry';
 import { lagPeers } from '../layout/highlight';
 import { Direction, neighbour, portPlaces } from '../layout/navigation';
@@ -24,9 +24,6 @@ interface Props extends CardContext {
   /** Links of the names of the switches. */
   deviceLinks: Map<string, LinkModel[]>;
   tooltip: boolean;
-  /** Size of the panel, that the card stays in: it may cover the legend. */
-  width: number;
-  height: number;
   children: React.ReactNode;
 }
 
@@ -60,16 +57,22 @@ const focusOn = (element: Element | null | undefined) =>
  * state of this component, and the drawing its children: it is never rendered again for it.
  */
 export function PortInteractions(props: Props) {
-  const { ports, drawn, looks, links, deviceLinks, tooltip, width, height, children, ...context } = props;
+  const { ports, drawn, looks, links, deviceLinks, tooltip, children, ...context } = props;
   const styles = useStyles2(getStyles);
   const panelRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [hover, setHover] = useState<number | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
-  // Position of the pointer in the panel. Moving within a port only moves the card.
+  // Position of the pointer in the window. Moving within a port only moves the card.
   const pointer = useRef({ x: 0, y: 0 });
   // A click also gives the focus, which must not move the card.
   const pressed = useRef(false);
+
+  /** Puts the card beside a port, for the keyboard. */
+  const pointAt = (port: Element) => {
+    const box = port.getBoundingClientRect();
+    pointer.current = { x: box.right, y: box.top + box.height / 2 };
+  };
 
   const shapeOf = (row: number) => panelRef.current?.querySelector(`[data-row="${row}"]`);
 
@@ -79,18 +82,37 @@ export function PortInteractions(props: Props) {
     return row && ports.has(Number(row)) ? Number(row) : null;
   };
 
-  /** Measures the card once drawn, and moves it next to the pointer, inside the panel. */
+  /** Measures the card once drawn, and moves it next to the pointer, inside the window: a panel can be too low for it. */
   const placeCard = () => {
     const card = cardRef.current;
     if (card) {
       const size = { width: card.offsetWidth, height: card.offsetHeight };
-      const { left, top } = cardPosition(pointer.current, size, { width, height }, CARD_OFFSET);
+      const screen = { width: window.innerWidth, height: window.innerHeight };
+      const { left, top } = cardPosition(pointer.current, size, screen, CARD_OFFSET);
       card.style.left = `${left}px`;
       card.style.top = `${top}px`;
     }
   };
   // Before the browser paints the card of another port.
   useLayoutEffect(placeCard);
+
+  // The page can scroll below the card, also to show the port that gets the focus.
+  useEffect(() => {
+    if (hover === null) {
+      return;
+    }
+    const onScroll = () => {
+      const port = shapeOf(hover);
+      if (port && port === document.activeElement) {
+        pointAt(port);
+        placeCard();
+      } else {
+        setHover(null);
+      }
+    };
+    window.addEventListener('scroll', onScroll, true);
+    return () => window.removeEventListener('scroll', onScroll, true);
+  }, [hover]);
 
   // The other ports of the aggregate, marked in the drawing itself: it is not rendered again.
   const peersOf = useMemo(() => lagPeers([...ports.values()]), [ports]);
@@ -102,10 +124,7 @@ export function PortInteractions(props: Props) {
 
   const onMouseMove = (event: React.MouseEvent) => {
     const row = menu ? null : rowAt(event.target);
-    if (row !== null && panelRef.current) {
-      const box = panelRef.current.getBoundingClientRect();
-      pointer.current = { x: event.clientX - box.left, y: event.clientY - box.top };
-    }
+    pointer.current = { x: event.clientX, y: event.clientY };
     if (row === hover) {
       placeCard();
     } else {
@@ -168,9 +187,7 @@ export function PortInteractions(props: Props) {
     }
     keepTabStop(panelRef.current, event.target);
     if (!pressed.current) {
-      const box = panelRef.current.getBoundingClientRect();
-      const port = event.target.getBoundingClientRect();
-      pointer.current = { x: port.right - box.left, y: port.top + port.height / 2 - box.top };
+      pointAt(event.target);
       setHover(row);
     }
   };
@@ -186,10 +203,12 @@ export function PortInteractions(props: Props) {
       event.preventDefault();
       const next = neighbour(portPlaces(drawn), row, direction);
       focusOn(next === undefined ? undefined : shapeOf(next));
-    } else if (event.key === 'Escape' && hover !== null) {
-      // Closes the card first. Without a card, the key goes on to Grafana, which leaves the view of the panel.
+    } else if (event.key === 'Escape' && (hover !== null || menu)) {
+      // Closes the card first, or the menu that does not have the focus yet. With nothing to close, the key goes on to
+      // Grafana, which leaves the view of the panel.
       event.stopPropagation();
       setHover(null);
+      setMenu(null);
     } else if (event.key === 'Enter' || event.key === ' ') {
       openFromKeyboard(event, event.target);
     }
@@ -220,13 +239,11 @@ export function PortInteractions(props: Props) {
         {children}
       </div>
       {tooltip && hovered && (
-        <div
-          ref={cardRef}
-          className={styles.card}
-          style={{ maxWidth: Math.min(CARD_WIDTH, width - 2 * CARD_OFFSET), maxHeight: height - 2 * CARD_OFFSET }}
-        >
-          <PortCard drawn={hovered} look={looks.get(hovered.port)} {...context} />
-        </div>
+        <Portal>
+          <div ref={cardRef} className={styles.card}>
+            <PortCard drawn={hovered} look={looks.get(hovered.port)} {...context} />
+          </div>
+        </Portal>
       )}
       {menu && (
         <ContextMenu
@@ -264,8 +281,10 @@ const getStyles = (theme: GrafanaTheme2) => ({
   }),
   clickable: css({ '[data-row]': { cursor: 'pointer' } }),
   card: css({
-    position: 'absolute',
+    position: 'fixed',
     zIndex: theme.zIndex.tooltip,
+    maxWidth: `min(${CARD_WIDTH}px, 100vw - ${2 * CARD_OFFSET}px)`,
+    maxHeight: `calc(100vh - ${2 * CARD_OFFSET}px)`,
     overflow: 'hidden',
     pointerEvents: 'none',
     padding: theme.spacing(1),

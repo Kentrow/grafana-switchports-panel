@@ -27,6 +27,9 @@ export const emphasisOf = (port: Port, highlighted: Set<number> | undefined): Em
 /** Opacity of a dimmed port: it leaves the place and the state readable. */
 export const DIMMED = 0.3;
 
+/** Written on a management port, which has no number. */
+export const MANAGEMENT_LABEL = 'M';
+
 interface PortShapeProps {
   port: Port;
   shared?: Port[];
@@ -73,15 +76,27 @@ export const Mark = ({ state, box: { x, y, width, height }, styles }: MarkProps)
 /** Side under which a port has no room for the number of its alerts, in pixels. */
 const COUNT_SIZE = 18;
 
+interface BadgeProps extends Pick<PortShapeProps, 'port' | 'box' | 'emphasis' | 'styles'> {
+  alerts: Alert[];
+}
+
 /** Active alerts of a port: their number, or a dot on a small one. */
-const AlertBadge = ({ alerts, box, styles }: { alerts: Alert[]; box: Box; styles: PortStyles }) => {
+const AlertBadge = ({ port, alerts, box, emphasis, styles }: BadgeProps) => {
   const critical = alerts.some((alert) => alert.critical);
   const side = Math.min(box.width, box.height);
   const counted = side >= COUNT_SIZE;
   const r = counted ? Math.min(7, side * 0.27) : Math.max(2, side * 0.2);
   const [cx, cy] = [box.x + box.width - r + 1, box.y + r - 1];
   return (
-    <g data-mark="alert" data-critical={critical} pointerEvents="none">
+    <g
+      data-mark="alert"
+      data-alerts-of={port.name}
+      data-critical={critical}
+      opacity={emphasis === 'dim' ? DIMMED : undefined}
+      pointerEvents="none"
+      // The name of the port says it in words.
+      aria-hidden
+    >
       <circle {...{ cx, cy, r }} className={critical ? styles.critical : styles.warning} />
       {counted && (
         <text x={cx} y={cy} fontSize={r * 1.6} className={critical ? styles.criticalCount : styles.warningCount}>
@@ -141,49 +156,52 @@ function isSame({ box: a, ...before }: PortShapeProps, { box: b, ...after }: Por
 export const PortShape = memo(function PortShape(props: PortShapeProps) {
   const { port, shared, box, label, cage, look = {}, titled, emphasis, keyboard, styles } = props;
   const alerts = placeAlerts(port, shared);
-  const title = portTitle(port, shared, look);
+  const title = portTitle(port, shared, look, label === MANAGEMENT_LABEL ? '' : label);
   const fontSize = labelFontSize(label, box.width);
   return (
-    <g
-      // The panel makes one port the tab stop, and moves the focus with the arrow keys.
-      tabIndex={keyboard && -1}
-      role={keyboard ?? 'img'}
-      aria-label={title}
-      data-testid={`port-${port.name}`}
-      data-port={port.name}
-      data-row={port.row}
-      data-state={port.state}
-      data-emphasis={emphasis}
-      opacity={emphasis === 'dim' ? DIMMED : undefined}
-    >
-      {titled && <title>{title}</title>}
-      <rect
-        {...box}
-        rx={cage ? 0 : 3}
-        className={cx(cage ? styles.cage : styles.copper, styles[port.state])}
-        // The outline still tells a port that nothing monitors.
-        style={look.fill ? { fill: look.fill, stroke: port.state === 'up' ? look.fill : undefined } : undefined}
-      />
-      {look.band && <Band color={look.band} box={box} />}
-      <Mark state={port.state} box={box} styles={styles} />
-      {/* Under the number, which has to stay readable. */}
-      {port.poe && (
-        <Bolt poe={port.poe} box={box} color={port.poe === 'fault' ? undefined : look.text} styles={styles} />
-      )}
-      {fontSize > 0 && (
-        <text
-          x={box.x + box.width / 2}
-          y={box.y + box.height / 2}
-          className={cx(styles.number, numberStyle(port.state, styles))}
-          style={look.text ? { fill: look.text } : undefined}
-          fontSize={fontSize}
-        >
-          {label}
-        </text>
-      )}
-      {emphasis === 'highlight' && <Ring box={box} styles={styles} />}
-      {alerts.length > 0 && <AlertBadge alerts={alerts} box={box} styles={styles} />}
-    </g>
+    <>
+      <g
+        // The panel makes one port the tab stop, and moves the focus with the arrow keys.
+        tabIndex={keyboard && -1}
+        role={keyboard ?? 'img'}
+        aria-label={title}
+        data-testid={`port-${port.name}`}
+        data-port={port.name}
+        data-row={port.row}
+        data-state={port.state}
+        data-emphasis={emphasis}
+        opacity={emphasis === 'dim' ? DIMMED : undefined}
+      >
+        {titled && <title>{title}</title>}
+        <rect
+          {...box}
+          rx={cage ? 0 : 3}
+          className={cx(cage ? styles.cage : styles.copper, styles[port.state])}
+          // The outline still tells a port that nothing monitors.
+          style={look.fill ? { fill: look.fill, stroke: port.state === 'up' ? look.fill : undefined } : undefined}
+        />
+        {look.band && <Band color={look.band} box={box} />}
+        <Mark state={port.state} box={box} styles={styles} />
+        {/* Under the number, which has to stay readable. */}
+        {port.poe && (
+          <Bolt poe={port.poe} box={box} color={port.poe === 'fault' ? undefined : look.text} styles={styles} />
+        )}
+        {fontSize > 0 && (
+          <text
+            x={box.x + box.width / 2}
+            y={box.y + box.height / 2}
+            className={cx(styles.number, numberStyle(port.state, styles))}
+            style={look.text ? { fill: look.text } : undefined}
+            fontSize={fontSize}
+          >
+            {label}
+          </text>
+        )}
+        {emphasis === 'highlight' && <Ring box={box} styles={styles} />}
+      </g>
+      {/* Beside the port and not in it: its number is not a part of the name that the port shows. */}
+      {alerts.length > 0 && <AlertBadge {...{ port, alerts, box, emphasis, styles }} />}
+    </>
   );
 }, isSame);
 

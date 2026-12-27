@@ -131,8 +131,6 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
         defaults={fieldConfig.defaults}
         links={links}
         tooltip={options.tooltip}
-        width={width}
-        height={height}
       >
         {drawn.map(({ device, bands }) => (
           <section key={device.device} className={styles.device} data-testid={`device-${device.device}`}>

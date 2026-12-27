@@ -364,6 +364,38 @@
         "defaults": {},
         "overrides": []
       }
+    },
+    {
+      "id": 12,
+      "type": "kentrow-switchports-panel",
+      "title": "SONiC",
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "trlxrdZVk"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 113,
+        "w": 24,
+        "h": 6
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "sonic",
+          "scenarioId": "csv_content",
+          "csvContent": "device,port,status,speed,type,connector\nmellanox-sn2700,eth0,1,1000,6,1\nmellanox-sn2700,Ethernet0,1,100000,6,1\nmellanox-sn2700,Ethernet4,1,100000,6,1\nmellanox-sn2700,Ethernet8,2,100000,6,1\nmellanox-sn2700,Ethernet12,1,100000,6,1\nmellanox-sn2700,Ethernet16,1,100000,6,1\nmellanox-sn2700,Ethernet20,2,100000,6,1\nmellanox-sn2700,Ethernet24,1,100000,6,1\nmellanox-sn2700,Ethernet28,1,100000,6,1\nmellanox-sn2700,Ethernet32,1,100000,6,1\nmellanox-sn2700,Ethernet36,1,100000,6,1\nmellanox-sn2700,Ethernet40,1,100000,6,1\nmellanox-sn2700,Ethernet44,1,100000,6,1\nmellanox-sn2700,Ethernet48,1,100000,6,1\nmellanox-sn2700,Ethernet52,1,100000,6,1\nmellanox-sn2700,Ethernet56,2,100000,6,1\nmellanox-sn2700,Ethernet60,2,100000,6,1\nmellanox-sn2700,Ethernet64,1,100000,6,1\nmellanox-sn2700,Ethernet68,1,100000,6,1\nmellanox-sn2700,Ethernet72,1,100000,6,1\nmellanox-sn2700,Ethernet76,1,100000,6,1\nmellanox-sn2700,Ethernet80,1,100000,6,1\nmellanox-sn2700,Ethernet84,2,100000,6,1\nmellanox-sn2700,Ethernet88,2,100000,6,1\nmellanox-sn2700,Ethernet92,1,100000,6,1\nmellanox-sn2700,Ethernet96,1,100000,6,1\nmellanox-sn2700,Ethernet100,1,100000,6,1\nmellanox-sn2700,Ethernet104,1,100000,6,1\nmellanox-sn2700,Ethernet108,1,100000,6,1\nmellanox-sn2700,Ethernet112,1,100000,6,1\nmellanox-sn2700,Ethernet116,1,100000,6,1\nmellanox-sn2700,Ethernet120,2,100000,6,1\nmellanox-sn2700,Ethernet124,1,100000,6,1\nmellanox-sn2700,PortChannel1,2,,53,2\nmellanox-sn2700,Vlan100,2,,53,2\nmellanox-sn2700,Loopback0,1,,53,2\n"
+        }
+      ],
+      "options": {},
+      "transformations": [],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      }
     }
   ]
 }

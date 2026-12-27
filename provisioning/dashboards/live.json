@@ -31,6 +31,32 @@
           "value": "sw-access-01"
         },
         "options": []
+      },
+      {
+        "type": "query",
+        "name": "port",
+        "label": "Port",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "query": {
+          "query": "label_values(ifOperStatus{instance=~\"$device\"}, ifName)",
+          "refId": "port"
+        },
+        "refresh": 1,
+        "sort": 3,
+        "options": [],
+        "includeAll": true,
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
       }
     ]
   },
