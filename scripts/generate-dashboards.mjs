@@ -43,7 +43,7 @@ const instant = (exprs) =>
     format: 'time_series',
   }));
 
-function panel(id, title, gridPos, { targets, datasource = TESTDATA, options = {} }) {
+function panel(id, title, gridPos, { targets, datasource = TESTDATA, options = {}, transformations = [] }) {
   return {
     id,
     type: PANEL_TYPE,
@@ -52,6 +52,7 @@ function panel(id, title, gridPos, { targets, datasource = TESTDATA, options = {
     gridPos,
     targets,
     options,
+    transformations,
     fieldConfig: { defaults: {}, overrides: [] },
   };
 }
@@ -79,6 +80,8 @@ const PLACEMENT = [
   ['Shared cages', 'shared-cages', 6],
   ['Numbers that start again', 'restarted-numbers', 13],
   ['Noise', 'noise', 8],
+  ['Aggregates named as ports', 'fastpath', 9],
+  ['UnPoller', 'unpoller', 9],
 ];
 
 let y = 14;
@@ -131,3 +134,24 @@ write(
     },
   ]
 );
+
+// The switches of lab/, from tables until the panel reads the labelled series.
+write('lab.json', 'switch-ports-lab', 'Switch ports lab', [
+  panel(
+    1,
+    'Lab',
+    { x: 0, y: 0, w: 24, h: 12 },
+    {
+      datasource: PROMETHEUS,
+      targets: instant([
+        'ifOperStatus{job="snmp-lab"}',
+        'ifHighSpeed{job="snmp-lab"}',
+        'ifType_info{job="snmp-lab"}',
+      ]).map((target) => ({ ...target, format: 'table' })),
+      transformations: [
+        { id: 'merge', options: {} },
+        { id: 'organize', options: { renameByName: { 'Value #A': 'ifOperStatus', 'Value #B': 'ifHighSpeed' } } },
+      ],
+    }
+  ),
+]);
