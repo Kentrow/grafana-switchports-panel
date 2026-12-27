@@ -70,6 +70,18 @@ function write(file, uid, title, panels, templating = []) {
   writeFileSync(join(DASHBOARDS, file), `${JSON.stringify(dashboard, null, 2)}\n`);
 }
 
+/** Fixtures of the placement rules, each with the height of its panel. */
+const PLACEMENT = [
+  ['Stack', 'stack', 11],
+  ['Chassis', 'chassis', 20],
+  ['Broken out ports', 'breakout', 17],
+  ['Numbered from 0', 'zero-based', 6],
+  ['Shared cages', 'shared-cages', 6],
+  ['Numbers that start again', 'restarted-numbers', 13],
+  ['Noise', 'noise', 8],
+];
+
+let y = 14;
 write('dashboard.json', 'switch-ports-e2e', 'Switch ports e2e', [
   panel(1, 'Quick start', { x: 0, y: 0, w: 24, h: 8 }, { targets: queries('quick-start') }),
   panel(
@@ -78,6 +90,11 @@ write('dashboard.json', 'switch-ports-e2e', 'Switch ports e2e', [
     { x: 0, y: 8, w: 24, h: 6 },
     { targets: [{ datasource: TESTDATA, refId: 'A', scenarioId: 'no_data_points' }] }
   ),
+  ...PLACEMENT.map(([title, fixture, h], i) => {
+    const gridPos = { x: 0, y, w: 24, h };
+    y += h;
+    return panel(3 + i, title, gridPos, { targets: queries(fixture) });
+  }),
 ]);
 
 write(
