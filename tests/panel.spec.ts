@@ -66,6 +66,63 @@ test.describe('data', () => {
   });
 });
 
+// The provisioned views.json has a view per value of its variable, and the alerts of a switch.
+test('colours the ports by the view that the variable chooses', async ({
+  gotoDashboardPage,
+  readProvisionedDashboard,
+}) => {
+  const { uid } = await readProvisionedDashboard({ fileName: 'views.json' });
+  const colours = async (view: string) => {
+    const dashboardPage = await gotoDashboardPage({ uid, queryParams: new URLSearchParams({ 'var-view': view }) });
+    const panel = dashboardPage.getPanelByTitle('Views').locator;
+    await expect(panel.getByTestId('legend')).toContainText(view);
+    const fill = (name: string) =>
+      panel
+        .getByTestId(`port-${name}`)
+        .locator('rect')
+        .first()
+        .evaluate((rect) => getComputedStyle(rect).fill);
+    return Promise.all(['Gi1/0/1', 'Gi1/0/6', 'Te1/1/1'].map(fill));
+  };
+  // Loads of 2, 83 and 61 %: three ranges of the thresholds.
+  const load = await colours('load');
+  expect(new Set(load).size).toBe(3);
+  const vlan = await colours('vlan');
+  expect(new Set(vlan).size).toBe(3);
+  expect(vlan).not.toEqual(load);
+});
+
+test('shows the card of a port, and follows its link', async ({
+  gotoDashboardPage,
+  readProvisionedDashboard,
+  page,
+}) => {
+  const { uid } = await readProvisionedDashboard({ fileName: 'views.json' });
+  const dashboardPage = await gotoDashboardPage({ uid });
+  const port = dashboardPage.getPanelByTitle('Views').locator.getByTestId('port-Te1/1/2');
+  await port.hover();
+  await expect(page.getByTestId('port-card')).toContainText('Uplink sw-core-02');
+  await expect(page.getByTestId('port-card')).toContainText(/load58(\.0)?%/);
+  await port.click();
+  await expect(page).toHaveURL(/switch-ports-data.*var-device=sw-hq-01&var-port=Te1(%2F|\/)1(%2F|\/)2/);
+});
+
+test('marks the alerts, and gives the choice between the links of a port made of series', async ({
+  gotoDashboardPage,
+  readProvisionedDashboard,
+  page,
+}) => {
+  const { uid } = await readProvisionedDashboard({ fileName: 'views.json' });
+  const dashboardPage = await gotoDashboardPage({ uid });
+  const panel = dashboardPage.getPanelByTitle('Alerts').locator;
+  await expect(panel.getByTestId('port-Gi1/0/7').locator('[data-mark="alert"]')).toHaveText('2');
+  await expect(panel.getByTestId('device-alerts-sw-hq-03')).toContainText('HighTemperature');
+  await panel.getByTestId('port-Gi1/0/7').click();
+  // An item of the menu is a link in Grafana 12, a menu item in Grafana 13.
+  const details = page.getByRole('menu').locator('a', { hasText: 'Port details' });
+  await expect(details).toHaveAttribute('href', /var-device=sw-hq-03&var-port=Gi1(%2F|\/)0(%2F|\/)7/);
+});
+
 test('goes from a switch to a stack with the variable, on the queries of the recipe', async ({
   gotoDashboardPage,
   readProvisionedDashboard,
