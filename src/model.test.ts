@@ -27,7 +27,7 @@ const portsOf = ({ management, bands, unplaced }: DeviceLayout): Port[] => [
 
 const FIXTURES = [
   ...['quick-start', 'stack', 'chassis', 'breakout', 'zero-based', 'shared-cages', 'restarted-numbers', 'noise'],
-  ...['fastpath', 'unpoller'],
+  ...['fastpath', 'unpoller', 'states'],
   // Switches of lab/: the system of the vendor on simulated hardware.
   ...['captures/lab-nokia-ixr-d2l', 'captures/lab-nokia-ixr-d3l'],
 ];

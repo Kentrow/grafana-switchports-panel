@@ -206,3 +206,26 @@ write('unpoller', [
     Object.entries(ports).map(([n, name]) => `unpoller:9130,${device},${device} Port ${n},${n},${name}`)
   ),
 ]);
+
+// Every state of a port, on a port, a cage and a lane. The status is that of IF-MIB, or a text for a fault.
+const STATES = [
+  ['Gi1/0/1', 'up', 'up', '', 'Reception'],
+  ['Gi1/0/2', 'down', 'up', '', ''],
+  ['Gi1/0/3', 'down', 'down', '', 'Spare'],
+  ['Gi1/0/4', 'err-disabled', 'up', '', 'Meeting room'],
+  ['Gi1/0/5', 'down', 'up', 'true', 'Access point floor 1'],
+  ['Gi1/0/6', '', '', '', ''],
+  ...Array.from({ length: 18 }, (_, i) => [`Gi1/0/${i + 7}`, i % 3 ? 'up' : 'down', 'up', '', '']),
+  ['Te1/1/1', 'notPresent', 'up', '', ''],
+  ['Te1/1/2/1', 'up', 'up', '', ''],
+  ['Te1/1/2/2', 'down', 'up', '', ''],
+  ['Te1/1/2/3', 'down', 'down', '', ''],
+  ['Te1/1/2/4', 'err-disabled', 'up', '', ''],
+  ['Te1/1/3', 'notPresent', 'up', 'true', 'Uplink sw-core-01'],
+  ['Te1/1/4', 'up', 'up', 'true', 'Uplink sw-core-02'],
+  ['Uplink to core', 'err-disabled', 'up', '', ''],
+];
+write('states', [
+  'device,port,status,admin_status,expected,description',
+  ...STATES.map((s) => ['sw-01', ...s].join(',')),
+]);

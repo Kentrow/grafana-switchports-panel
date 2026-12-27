@@ -35,10 +35,10 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "max by (instance, ifName, ifDescr) (ifOperStatus{job=\"snmp-lab\"})",
+          "expr": "ifOperStatus{job=\"snmp-lab\"}",
           "instant": true,
           "range": false,
-          "format": "table"
+          "format": "time_series"
         },
         {
           "datasource": {
@@ -46,10 +46,10 @@
             "uid": "prometheus"
           },
           "refId": "B",
-          "expr": "max by (instance, ifName, ifDescr) (ifHighSpeed{job=\"snmp-lab\"})",
+          "expr": "ifAdminStatus{job=\"snmp-lab\"}",
           "instant": true,
           "range": false,
-          "format": "table"
+          "format": "time_series"
         },
         {
           "datasource": {
@@ -57,28 +57,25 @@
             "uid": "prometheus"
           },
           "refId": "C",
-          "expr": "max by (instance, ifName, ifDescr, ifType) (ifType_info{job=\"snmp-lab\"})",
+          "expr": "ifHighSpeed{job=\"snmp-lab\"}",
           "instant": true,
           "range": false,
-          "format": "table"
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "D",
+          "expr": "ifType_info{job=\"snmp-lab\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "options": {},
-      "transformations": [
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "renameByName": {
-              "Value #A": "ifOperStatus",
-              "Value #B": "ifHighSpeed"
-            }
-          }
-        }
-      ],
+      "transformations": [],
       "fieldConfig": {
         "defaults": {},
         "overrides": []

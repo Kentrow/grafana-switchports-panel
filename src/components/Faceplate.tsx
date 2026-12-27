@@ -1,9 +1,10 @@
 import React, { memo } from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2 } from '@grafana/ui';
 import { BandGeometry } from '../layout/geometry';
-import { Band, Block, Port, Slot } from '../types';
+import { Band, Block, Port, PortState, Slot } from '../types';
+import { portTitle } from './states';
 
 /** Space around the ports of a band, in pixels. */
 export const BAND_PADDING = 6;
@@ -19,9 +20,6 @@ interface Box {
   height: number;
 }
 
-const titleOf = (port: Port, shared: Port[] = []) =>
-  shared.length > 0 ? `${port.name} (same place: ${shared.map((p) => p.name).join(', ')})` : port.name;
-
 interface PortShapeProps {
   port: Port;
   shared?: Port[];
@@ -32,15 +30,35 @@ interface PortShapeProps {
   styles: Styles;
 }
 
+/** Drawn over the port, for the states that the outline does not tell: a colour is never the only sign. */
+const Mark = ({ port, box: { x, y, width, height }, styles }: Pick<PortShapeProps, 'port' | 'box' | 'styles'>) => {
+  switch (port.state) {
+    case 'disabled':
+      return <line data-mark="bar" x1={x} y1={y + height} x2={x + width} y2={y} className={styles.bar} />;
+    case 'fault': {
+      const side = Math.min(width, height) * 0.4;
+      const path = `M${x + width - side},${y}h${side}v${side}z`;
+      return <path data-mark="corner" d={path} className={styles.corner} />;
+    }
+    default:
+      return null;
+  }
+};
+
+/** Number on a filled port, or over the bar of a disabled one. */
+const numberStyle = (state: PortState, styles: Styles) =>
+  state === 'up' || state === 'fault' || state === 'disabled' ? styles[`${state}Number`] : undefined;
+
 const PortShape = ({ port, shared, box, label, cage, styles }: PortShapeProps) => (
-  <g data-testid={`port-${port.name}`} data-port={port.name}>
-    <title>{titleOf(port, shared)}</title>
-    <rect {...box} rx={cage ? 0 : 3} className={cage ? styles.cage : styles.copper} />
+  <g data-testid={`port-${port.name}`} data-port={port.name} data-state={port.state}>
+    <title>{portTitle(port, shared)}</title>
+    <rect {...box} rx={cage ? 0 : 3} className={cx(cage ? styles.cage : styles.copper, styles[port.state])} />
+    <Mark port={port} box={box} styles={styles} />
     {label !== undefined && (
       <text
         x={box.x + box.width / 2}
         y={box.y + box.height / 2}
-        className={styles.number}
+        className={cx(styles.number, numberStyle(port.state, styles))}
         // Three digits still fit in the port.
         fontSize={Math.min(12, box.width * (label.length > 2 ? 0.45 : 0.55))}
       >
@@ -155,10 +173,24 @@ const getStyles = (theme: GrafanaTheme2) => ({
   copper: css({ fill: theme.colors.background.primary, stroke: theme.colors.border.strong }),
   cage: css({ fill: theme.colors.background.canvas, stroke: theme.colors.text.secondary }),
   empty: css({ fill: 'none', stroke: theme.colors.border.weak }),
+  up: css({ fill: theme.colors.success.main, stroke: theme.colors.success.main }),
+  // A free port is normal: it keeps its neutral outline.
+  down: '',
+  disabled: css({ fill: theme.colors.action.disabledBackground, stroke: theme.colors.border.medium }),
+  fault: css({ fill: theme.colors.error.main, stroke: theme.colors.error.main }),
+  expected: css({ stroke: theme.colors.error.main, strokeWidth: 2 }),
+  absent: css({ fill: 'none', stroke: theme.colors.border.strong, strokeDasharray: '1 2' }),
+  unknown: css({ fill: 'none', stroke: theme.colors.text.secondary, strokeDasharray: '4 2' }),
+  bar: css({ stroke: theme.colors.text.secondary, pointerEvents: 'none' }),
+  corner: css({ fill: theme.colors.error.contrastText, pointerEvents: 'none' }),
   number: css({
     fill: theme.colors.text.primary,
     textAnchor: 'middle',
     dominantBaseline: 'central',
     pointerEvents: 'none',
   }),
+  upNumber: css({ fill: theme.colors.success.contrastText }),
+  faultNumber: css({ fill: theme.colors.error.contrastText }),
+  // A halo, so that the bar does not cross the number.
+  disabledNumber: css({ stroke: theme.colors.background.secondary, strokeWidth: 4, paintOrder: 'stroke' }),
 });

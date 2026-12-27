@@ -71,8 +71,8 @@ function write(file, uid, title, panels, templating = []) {
   writeFileSync(join(DASHBOARDS, file), `${JSON.stringify(dashboard, null, 2)}\n`);
 }
 
-/** Fixtures of the placement rules, each with the height of its panel. */
-const PLACEMENT = [
+/** Fixtures of the rules, each with the height of its panel, and its options. */
+const RULES = [
   ['Stack', 'stack', 11],
   ['Chassis', 'chassis', 20],
   ['Broken out ports', 'breakout', 17],
@@ -82,6 +82,7 @@ const PLACEMENT = [
   ['Noise', 'noise', 8],
   ['Aggregates named as ports', 'fastpath', 9],
   ['UnPoller', 'unpoller', 9],
+  ['States', 'states', 6, { expectedUp: 'expected' }],
 ];
 
 let y = 14;
@@ -93,10 +94,10 @@ write('dashboard.json', 'switch-ports-e2e', 'Switch ports e2e', [
     { x: 0, y: 8, w: 24, h: 6 },
     { targets: [{ datasource: TESTDATA, refId: 'A', scenarioId: 'no_data_points' }] }
   ),
-  ...PLACEMENT.map(([title, fixture, h], i) => {
+  ...RULES.map(([title, fixture, h, options], i) => {
     const gridPos = { x: 0, y, w: 24, h };
     y += h;
-    return panel(3 + i, title, gridPos, { targets: queries(fixture) });
+    return panel(3 + i, title, gridPos, { targets: queries(fixture), options });
   }),
 ]);
 
@@ -135,10 +136,6 @@ write(
   ]
 );
 
-// The switches of lab/, from tables until the panel reads the labelled series. Only the labels that the three queries
-// share are kept, else their rows are not merged.
-const interfaces = (metric, ...labels) =>
-  `max by (${['instance', 'ifName', 'ifDescr', ...labels].join(', ')}) (${metric}{job="snmp-lab"})`;
 write('lab.json', 'switch-ports-lab', 'Switch ports lab', [
   panel(
     1,
@@ -146,15 +143,9 @@ write('lab.json', 'switch-ports-lab', 'Switch ports lab', [
     { x: 0, y: 0, w: 24, h: 12 },
     {
       datasource: PROMETHEUS,
-      targets: instant([
-        interfaces('ifOperStatus'),
-        interfaces('ifHighSpeed'),
-        interfaces('ifType_info', 'ifType'),
-      ]).map((target) => ({ ...target, format: 'table' })),
-      transformations: [
-        { id: 'merge', options: {} },
-        { id: 'organize', options: { renameByName: { 'Value #A': 'ifOperStatus', 'Value #B': 'ifHighSpeed' } } },
-      ],
+      targets: instant(
+        ['ifOperStatus', 'ifAdminStatus', 'ifHighSpeed', 'ifType_info'].map((metric) => `${metric}{job="snmp-lab"}`)
+      ),
     }
   ),
 ]);

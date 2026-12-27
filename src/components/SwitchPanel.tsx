@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { css } from '@emotion/css';
+import { css, cx } from '@emotion/css';
 import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import { PanelDataErrorView } from '@grafana/runtime';
 import { useStyles2 } from '@grafana/ui';
@@ -8,6 +8,7 @@ import { buildModel } from '../model';
 import { Band, DEFAULT_OPTIONS, DeviceLayout, SwitchPortsOptions } from '../types';
 import { BAND_PADDING, bandRows, Faceplate } from './Faceplate';
 import { IssueIndicator } from './IssueIndicator';
+import { portTitle } from './states';
 
 /** Width kept for the label of the bands, and for a vertical scrollbar. */
 const LABEL_WIDTH = 32;
@@ -85,7 +86,14 @@ export function SwitchPanel({ id, data, fieldConfig, options: saved, width, heig
               <div className={styles.unplaced} data-testid="unplaced">
                 <span className={styles.unplacedTitle}>Unplaced</span>
                 {layout.unplaced.map((port) => (
-                  <span key={port.name} className={styles.chip} data-testid={`port-${port.name}`} data-port={port.name}>
+                  <span
+                    key={port.name}
+                    className={cx(styles.chip, styles[port.state])}
+                    title={portTitle(port)}
+                    data-testid={`port-${port.name}`}
+                    data-port={port.name}
+                    data-state={port.state}
+                  >
                     {port.name}
                   </span>
                 ))}
@@ -120,4 +128,21 @@ const getStyles = (theme: GrafanaTheme2) => ({
     borderRadius: theme.shape.radius.default,
     fontSize: theme.typography.pxToRem(12),
   }),
+  // The states of the ports without place, with the signs of the drawing.
+  up: css({
+    background: theme.colors.success.main,
+    borderColor: theme.colors.success.main,
+    color: theme.colors.success.contrastText,
+  }),
+  down: '',
+  disabled: css({ background: theme.colors.action.disabledBackground, textDecoration: 'line-through' }),
+  fault: css({
+    background: theme.colors.error.main,
+    borderColor: theme.colors.error.main,
+    color: theme.colors.error.contrastText,
+    '&::before': { content: '"! "' },
+  }),
+  expected: css({ border: `2px solid ${theme.colors.error.main}` }),
+  absent: css({ borderStyle: 'dotted' }),
+  unknown: css({ borderStyle: 'dashed' }),
 });

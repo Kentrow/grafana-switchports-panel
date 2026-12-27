@@ -1,4 +1,5 @@
 import React from 'react';
+import { createTheme } from '@grafana/data';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { csvToFrame, loadFixture } from '../testing/fixtures';
 import { panelProps } from '../testing/panel';
@@ -61,13 +62,55 @@ describe('SwitchPanel', () => {
   it('names each port and the interfaces that share its place', () => {
     draw('shared-cages');
     expect(screen.getByTestId('port-Te1/1/1').querySelector('title')).toHaveTextContent(
-      'Te1/1/1 (same place: Fo1/1/1, Gi1/1/1)'
+      'Te1/1/1: link up (same place: Fo1/1/1, Gi1/1/1)'
     );
   });
 
   it('draws the missing numbers without a port', () => {
     draw('noise');
     expect(document.querySelectorAll('[data-empty]')).toHaveLength(4);
+  });
+
+  it('tells the state of each port, in the drawing and in its title', () => {
+    render(<SwitchPanel {...panelProps(loadFixture('states'), { expectedUp: 'expected' })} />);
+    const told = (name: string) => {
+      const port = screen.getByTestId(`port-${name}`);
+      return [port.getAttribute('data-state'), port.querySelector('title')!.textContent];
+    };
+    expect([1, 2, 3, 4, 5, 6].map((n) => told(`Gi1/0/${n}`))).toEqual([
+      ['up', 'Gi1/0/1: link up'],
+      ['down', 'Gi1/0/2: no link'],
+      ['disabled', 'Gi1/0/3: disabled'],
+      ['fault', 'Gi1/0/4: fault'],
+      ['expected', 'Gi1/0/5: no link, expected up'],
+      ['unknown', 'Gi1/0/6: not monitored'],
+    ]);
+    expect(told('Te1/1/1')).toEqual(['absent', 'Te1/1/1: no module']);
+  });
+
+  it('never tells two states by their colour alone', () => {
+    render(<SwitchPanel {...panelProps(loadFixture('states'), { expectedUp: 'expected' })} />);
+    const { background } = createTheme().colors;
+    const backgrounds = ['none', background.primary, background.canvas].map((color) => color.toLowerCase());
+    // What is left of the drawing in black and white: filled or not, the outline, and the marks.
+    const shape = (name: string) => {
+      const port = screen.getByTestId(`port-${name}`);
+      const { fill, strokeWidth, strokeDasharray } = getComputedStyle(port.querySelector('rect')!);
+      const marks = [...port.querySelectorAll('[data-mark]')].map((m) => m.getAttribute('data-mark'));
+      return JSON.stringify([backgrounds.includes(fill), strokeWidth, strokeDasharray, marks]);
+    };
+    const names = [...[1, 2, 3, 4, 5, 6].map((n) => `Gi1/0/${n}`), 'Te1/1/1'];
+    expect(new Set(names.map(shape)).size).toBe(names.length);
+  });
+
+  it('tells the state of a lane and of a port without place', () => {
+    render(<SwitchPanel {...panelProps(loadFixture('states'))} />);
+    expect([1, 2, 3, 4].map((n) => screen.getByTestId(`port-Te1/1/2/${n}`).getAttribute('data-state'))).toEqual([
+      ...['up', 'down', 'disabled', 'fault'],
+    ]);
+    const unplaced = screen.getByTestId('port-Uplink to core');
+    expect(unplaced).toHaveAttribute('data-state', 'fault');
+    expect(unplaced).toHaveAttribute('title', 'Uplink to core: fault');
   });
 
   it('follows the options of the layout', () => {
