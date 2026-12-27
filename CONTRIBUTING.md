@@ -41,15 +41,17 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
 
 ## Test data
 
-- `tests/fixtures/` holds the reference data sets: one CSV per frame, a directory when a data set has several frames.
+- `tests/fixtures/` holds the reference data sets: one CSV per frame, or a JSON of frames for the labelled series.
   They are made up, from the way each vendor names its interfaces, one per rule of the placement. All but
   `quick-start.csv` are written by `npm run fixtures`, `large.csv` with 24 switches and 1248 ports among them.
 - `tests/fixtures/captures/` holds the interfaces of real devices, anonymised, written by `npm run capture` from a
   Prometheus or from `snmpbulkwalk`: see `scripts/capture-ports.mjs`. The rules that read interface names are checked
-  against them. Raw walks stay in `captures/`, which git ignores. Those named `lab-` come from the simulated switches
-  of [lab/](lab/README.md), which run the real system of the vendor.
-- `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the dashboard of the e2e
-  tests, `live.json`, the Prometheus recipe on the metrics of `dev/exporter`, and `lab.json`, the switches of `lab/`.
+  against them. With `--grafana`, it writes the labelled series as the panel receives them. Raw walks stay in
+  `captures/`, which git ignores. Those named `lab-` come from the simulated switches of [lab/](lab/README.md), which
+  run the real system of the vendor.
+- `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the placement, `data.json`,
+  the states and the labelled series, both for the e2e tests, `live.json`, the Prometheus recipe on the metrics of
+  `dev/exporter`, and `lab.json`, the switches of `lab/`.
 - Never edit the generated fixtures or `provisioning/dashboards/*.json` by hand: change the scripts of `scripts/` and
   run them. The CI fails when the committed files differ from what the scripts write.
 

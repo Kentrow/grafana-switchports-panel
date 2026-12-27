@@ -192,5 +192,5 @@ const getStyles = (theme: GrafanaTheme2) => ({
   upNumber: css({ fill: theme.colors.success.contrastText }),
   faultNumber: css({ fill: theme.colors.error.contrastText }),
   // A halo, so that the bar does not cross the number.
-  disabledNumber: css({ stroke: theme.colors.background.secondary, strokeWidth: 4, paintOrder: 'stroke' }),
+  disabledNumber: css({ stroke: theme.colors.background.secondary, strokeWidth: '0.25em', paintOrder: 'stroke' }),
 });
