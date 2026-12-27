@@ -1,3 +1,109 @@
+/** Place of a port in its switch, from its name or from the data. */
+export interface Position {
+  /** Member of a stack, line card of a chassis named by three numbers, or fabric extender. */
+  member?: number;
+  module?: number;
+  number: number;
+  /** Lane of a port broken out into several. */
+  lane?: number;
+}
+
+/** How to read the numbers of the names; auto decides for each device from all its names. */
+export type Naming = 'auto' | 'member/module/port' | 'module/port' | 'module/port/lane' | 'port/lane';
+
+/** up: link active, down: no link, unknown: not monitored. */
+export type PortState = 'up' | 'down' | 'unknown';
+
+/** One row of the ports table. */
+export interface Port {
+  name: string;
+  /** Empty when the table has no device column. */
+  device: string;
+  /** Row in the ports frame. */
+  row: number;
+  state: PortState;
+  /** Mbit/s. */
+  speed?: number;
+  type?: string;
+  connector?: boolean;
+  mgmtOnly?: boolean;
+  /** Position given by the data: each part replaces the one read from the name. */
+  imposed: Partial<Position>;
+}
+
+export type Media = 'copper' | 'cage';
+
+interface SlotBase {
+  number: number;
+  column: number;
+  /** 0 at the top. */
+  row: number;
+}
+
+export interface PortSlot extends SlotBase {
+  kind: 'port';
+  port: Port;
+  /** Other interfaces of the same place: the same cage at another speed, or the lanes of a port that is whole. */
+  shared: Port[];
+}
+
+export interface LanesSlot extends SlotBase {
+  kind: 'lanes';
+  /** One entry per lane, undefined for a lane without interface. */
+  lanes: Array<Port | undefined>;
+  shared: Port[];
+}
+
+/** A number missing between two ports. */
+export interface EmptySlot extends SlotBase {
+  kind: 'empty';
+}
+
+export type Slot = PortSlot | LanesSlot | EmptySlot;
+
+export interface Block {
+  media: Media;
+  rows: number;
+  columns: number;
+  slots: Slot[];
+}
+
+/** A member of a stack or a module of a chassis: its main block, then its cages. */
+export interface Band {
+  member?: number;
+  module?: number;
+  blocks: Block[];
+}
+
+export interface DeviceLayout {
+  device: string;
+  management: Port[];
+  bands: Band[];
+  /** Ports whose name gives no position. */
+  unplaced: Port[];
+}
+
+export type IssueKind =
+  | 'no-ports-frame'
+  | 'ignored-frame'
+  | 'missing-name'
+  | 'duplicate'
+  | 'unplaced'
+  | 'ambiguous-naming'
+  | 'same-position'
+  | 'sparse'
+  | 'virtual'
+  | 'hidden'
+  | 'shared';
+
+/** Something to tell about the data: a problem, or what is left out on purpose, which raises no warning. */
+export interface Issue {
+  kind: IssueKind;
+  level: 'info' | 'warning';
+  message: string;
+  device?: string;
+}
+
 /** Options of the panel. Each one comes with the milestone that needs it: see the specification, section 6. */
 export interface SwitchPortsOptions {
   /** Tooltip on hover and on focus. */
