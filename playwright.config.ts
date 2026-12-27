@@ -16,8 +16,14 @@ export default defineConfig<PluginOptions>(baseConfig, {
   use: { ...baseConfig.use, screenshot: 'only-on-failure' },
   projects: [
     // The screenshots of visual.spec.ts are only compared in the Playwright image of Docker, by `npm run e2e:visual`:
-    // the rendering of the text differs from one system to another.
-    { name: 'chromium', testIgnore: /visual\.spec\.ts/ },
+    // the rendering of the text differs from one system to another. demo.spec.ts needs the demo stack: `npm run e2e:demo`.
+    { name: 'chromium', testIgnore: /(visual|demo)\.spec\.ts/ },
+    {
+      name: 'demo',
+      testMatch: /demo\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], storageState: 'playwright/.auth/admin.json' },
+      dependencies: ['auth'],
+    },
     {
       name: 'visual',
       testMatch: /visual\.spec\.ts/,

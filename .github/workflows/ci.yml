@@ -61,7 +61,7 @@ jobs:
         run: |
           npm run fixtures
           npm run dashboards
-          git diff --exit-code -- tests/fixtures provisioning/dashboards examples/dashboards
+          git diff --exit-code -- tests/fixtures provisioning/dashboards examples/dashboards dev/demo
 
       - name: Check types
         run: npm run typecheck
@@ -295,6 +295,55 @@ jobs:
           name: visual-differences-${{ github.run_id }}
           path: test-results/
           retention-days: 7
+
+      - name: Stop grafana docker
+        run: docker compose down
+
+  # From a rack of the Rack elevation panel to the ports of a switch, on the stack of docker-compose.demo.yaml: that panel
+  # needs Grafana 13.2, later than the oldest version of the e2e tests.
+  demo-tests:
+    needs: build
+    if: ${{ needs.build.outputs.has-e2e == 'true' }}
+    timeout-minutes: 15
+    name: demo tests
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.yaml:docker-compose.demo.yaml
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Download plugin
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          name: ${{ needs.build.outputs.plugin-id }}-${{ needs.build.outputs.plugin-version }}
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dev dependencies
+        run: npm ci
+
+      - name: Start Grafana
+        run: |
+          docker compose pull
+          ANONYMOUS_AUTH_ENABLED=false DEVELOPMENT=false docker compose up -d
+
+      - name: Wait for grafana server
+        uses: grafana/plugin-actions/wait-for-grafana@wait-for-grafana/v1.0.5
+        with:
+          url: http://localhost:3000/login
+
+      - name: Install Playwright Browsers
+        run: npm exec playwright install chromium --with-deps
+
+      - name: Run demo tests
+        run: npm run e2e:demo
 
       - name: Stop grafana docker
         run: docker compose down
