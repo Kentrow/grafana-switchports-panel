@@ -420,7 +420,7 @@ write('layouts/ports', [
 ]);
 write('layouts/layouts', [
   'device,model,module,first,last,rows,order,media,step',
-  ',S5248F,,0,47,2,column,copper,1',
+  ',S5248F,,0,47,2,column,cage,1',
   ',S5248F,,48,76,2,column,cage,4',
   ',7050CX3-32S,,0,124,2,column,cage,4',
   ',DESK-8,,1,8,1,column,copper,1',
