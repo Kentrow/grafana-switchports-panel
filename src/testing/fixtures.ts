@@ -42,8 +42,8 @@ function parseCsv(text: string): string[][] {
 }
 
 /**
- * As TestData's CSV content types it: ISO dates are time fields in epoch ms, numbers are number fields, empty cells
- * are null.
+ * As TestData's CSV content types it: ISO dates are time fields in epoch ms, numbers and booleans are typed, empty
+ * cells are null.
  */
 export function csvToFrame(text: string, refId: string): DataFrame {
   const [header, ...rows] = parseCsv(text.trim());
@@ -57,6 +57,9 @@ export function csvToFrame(text: string, refId: string): DataFrame {
       }
       if (filled.length > 0 && filled.every((c) => c.trim() !== '' && Number.isFinite(Number(c)))) {
         return { name, type: FieldType.number, values: cells.map((c) => (c === '' ? null : Number(c))) };
+      }
+      if (filled.length > 0 && filled.every((c) => /^(true|false)$/i.test(c))) {
+        return { name, type: FieldType.boolean, values: cells.map((c) => (c === '' ? null : /^true$/i.test(c))) };
       }
       return { name, type: FieldType.string, values: cells.map((c) => (c === '' ? null : c)) };
     }),
