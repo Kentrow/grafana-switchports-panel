@@ -4,6 +4,7 @@ import { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2 } from '@grafana/ui';
 import { BandGeometry } from '../layout/geometry';
 import { Band, Block, Port, Slot } from '../types';
+import { LabelOf } from './portLabel';
 import { PortLook } from './portLook';
 import { Box, getPortStyles, PortShape, PortStyles } from './PortShape';
 
@@ -32,18 +33,20 @@ interface SlotShapeProps {
   cage: boolean;
   looks: Map<Port, PortLook>;
   titled: boolean;
+  labelOf: LabelOf;
   styles: PortStyles;
   emptyStyle: string;
 }
 
-const SlotShape = ({ slot, box, cage, looks, titled, styles, emptyStyle }: SlotShapeProps) => {
+const SlotShape = ({ slot, box, cage, looks, titled, labelOf, styles, emptyStyle }: SlotShapeProps) => {
   if (slot.kind === 'empty') {
     return <rect {...box} rx={cage ? 0 : 3} className={emptyStyle} data-empty={slot.number} />;
   }
   if (slot.kind === 'port') {
     const { port, shared, number } = slot;
     const shape = { port, shared, box, cage, titled, styles };
-    return <PortShape {...shape} label={String(number)} look={looks.get(port)} />;
+    const look = looks.get(port);
+    return <PortShape {...shape} label={labelOf(port, String(number), look)} look={look} />;
   }
   const boxes = laneBoxes(slot.lanes.length, box);
   return (
@@ -54,6 +57,8 @@ const SlotShape = ({ slot, box, cage, looks, titled, styles, emptyStyle }: SlotS
             key={i}
             {...{ port, shared: slot.shared, box: boxes[i], titled, styles }}
             cage
+            // The number is that of the whole cage.
+            label={labelOf(port, '', looks.get(port))}
             look={looks.get(port)}
           />
         ) : (
@@ -74,6 +79,7 @@ interface FaceplateProps {
   looks: Map<Port, PortLook>;
   /** Tooltip of the browser on each port. */
   titled: boolean;
+  labelOf: LabelOf;
   /** Read by the screen readers. */
   label: string;
 }
@@ -89,6 +95,7 @@ export const Faceplate = memo(function Faceplate({
   management,
   looks,
   titled,
+  labelOf,
   label,
 }: FaceplateProps) {
   const styles = useStyles2(getStyles);
@@ -112,6 +119,7 @@ export const Faceplate = memo(function Faceplate({
         cage={block.media === 'cage'}
         looks={looks}
         titled={titled}
+        labelOf={labelOf}
         styles={portStyles}
         emptyStyle={styles.empty}
       />
@@ -133,7 +141,7 @@ export const Faceplate = memo(function Faceplate({
           key={port.name}
           port={port}
           box={box(Math.floor(i / rows), i % rows)}
-          label="M"
+          label={labelOf(port, 'M', looks.get(port))}
           cage={false}
           look={looks.get(port)}
           titled={titled}

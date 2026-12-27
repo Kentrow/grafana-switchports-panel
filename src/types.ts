@@ -138,6 +138,9 @@ export interface Issue {
 /** Rows of ports; auto: two over 12 ports. */
 export type RowsOption = 'auto' | 1 | 2;
 
+/** Text written on the ports. */
+export type PortLabel = 'number' | 'value' | 'vlan' | 'none';
+
 /** Columns of the ports table that the options can map to another field. */
 export const COLUMN_NAMES = [
   ...['port', 'device', 'status', 'admin_status', 'speed', 'description', 'value', 'vlan'],
@@ -173,6 +176,13 @@ export interface SwitchPortsOptions {
   hidden: string[];
   /** Management port apart, on the left. */
   showManagement: boolean;
+  label: PortLabel;
+  /** Replaces the label when it is not empty: {column} placeholders, such as {number} {vlan}. */
+  labelTemplate: string;
+  /** Active and free ports, and those in alert, next to the name of each switch. */
+  showSummary: boolean;
+  /** Ports by state and key of the colours, below the switches. */
+  showLegend: boolean;
   /** Card of a port on hover. */
   tooltip: boolean;
   /** Extra columns of the card, in this order; all of them when empty. Labels of the series are accepted. */
@@ -194,6 +204,10 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   portsPerGroup: 12,
   hidden: [],
   showManagement: true,
+  label: 'number',
+  labelTemplate: '',
+  showSummary: true,
+  showLegend: true,
   tooltip: true,
   cardColumns: [],
   expectedUp: 'none',

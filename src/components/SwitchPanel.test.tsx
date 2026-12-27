@@ -3,6 +3,7 @@ import { createTheme } from '@grafana/data';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { csvToFrame, loadFixture } from '../testing/fixtures';
 import { panelProps } from '../testing/panel';
+import { series } from '../testing/series';
 import { SwitchPanel } from './SwitchPanel';
 
 const draw = (fixture: string, ...rest: Parameters<typeof panelProps> extends [unknown, ...infer R] ? R : never) =>
@@ -229,5 +230,65 @@ describe('list of the data problems', () => {
   it('is not there when there is nothing to tell', () => {
     draw('quick-start');
     expect(screen.queryByTestId('issues')).toBeNull();
+  });
+});
+
+describe('legend and summary', () => {
+  const legend = () => screen.getByTestId('legend');
+  const items = () =>
+    within(legend())
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('counts the ports by state', () => {
+    draw('states', { expectedUp: 'expected' });
+    expect(items()).toEqual([
+      ...['15 link up', '8 no link', '2 disabled', '3 fault', '2 no link, expected up', '1 no module'],
+      '1 not monitored',
+    ]);
+  });
+
+  it('gives the key of the colours', () => {
+    draw('views', { valueFields: ['vlan'] });
+    expect(legend()).toHaveTextContent('vlan');
+    expect(items().slice(-4)).toEqual(['10', '20', '30', 'trunk']);
+  });
+
+  it('shortens a long key, and tells how many values are left out', () => {
+    const rows = Array.from({ length: 30 }, (_, i) => `${i + 1},up,${100 + i}`);
+    render(
+      <SwitchPanel
+        {...panelProps([csvToFrame(['port,status,vlan', ...rows].join('\n'), 'A')], { valueFields: ['vlan'] })}
+      />
+    );
+    expect(items().slice(-2)).toEqual(['119', '+10 more']);
+  });
+
+  it('sums up each switch next to its name, with its own alerts', () => {
+    draw('alerts');
+    expect(screen.getByTestId('summary-sw-hq-03')).toHaveTextContent('11 up · 4 free · 4 in alert');
+    expect(screen.getByTestId('device-alerts-sw-hq-03')).toHaveTextContent('HighTemperature, AggregateDegraded (Po1)');
+  });
+
+  it('can be left out, but not the alerts of the switch', () => {
+    draw('alerts', { showLegend: false, showSummary: false });
+    expect(screen.queryByTestId('legend')).toBeNull();
+    expect(screen.queryByTestId('summary-sw-hq-03')).toBeNull();
+    expect(screen.getByTestId('device-alerts-sw-hq-03')).toBeInTheDocument();
+  });
+});
+
+describe('port label', () => {
+  it('shows the value, and nothing where it does not fit', () => {
+    draw('views', { label: 'vlan' });
+    expect(screen.getByTestId('port-Gi1/0/1')).toHaveTextContent('10');
+    draw('quick-start', { label: 'none' });
+    expect(screen.getAllByTestId('port-Gi1/0/1')[1]).toHaveTextContent('');
+  });
+
+  it('reads the labels of the series that the template names', () => {
+    const labels = { instance: 'sw-01', ifName: '1', rack: 'R1' };
+    render(<SwitchPanel {...panelProps([series('ifOperStatus', labels, 1)], { labelTemplate: '{rack}' })} />);
+    expect(screen.getByTestId('port-1')).toHaveTextContent('R1');
   });
 });

@@ -2,6 +2,7 @@ import React from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { Alert, PoeState, Port, PortState } from '../types';
+import { labelFontSize } from './portLabel';
 import { PortLook } from './portLook';
 import { placeAlerts, portTitle } from './states';
 
@@ -19,7 +20,7 @@ interface PortShapeProps {
   shared?: Port[];
   box: Box;
   /** Left out when there is no room for it. */
-  label?: string;
+  label: string;
   cage: boolean;
   look?: PortLook;
   /** Tooltip of the browser, when there is no card. */
@@ -34,9 +35,15 @@ const Band = ({ color, box: { x, y, width, height } }: { color: string; box: Box
   return <rect data-mark="band" {...place} style={{ fill: color }} pointerEvents="none" />;
 };
 
+interface MarkProps {
+  state: PortState;
+  box: Box;
+  styles: PortStyles;
+}
+
 /** Drawn over the port, for the states that the outline does not tell: a colour is never the only sign. */
-const Mark = ({ port, box: { x, y, width, height }, styles }: Pick<PortShapeProps, 'port' | 'box' | 'styles'>) => {
-  switch (port.state) {
+export const Mark = ({ state, box: { x, y, width, height }, styles }: MarkProps) => {
+  switch (state) {
     case 'disabled':
       return <line data-mark="bar" x1={x} y1={y + height} x2={x + width} y2={y} className={styles.bar} />;
     case 'fault': {
@@ -75,7 +82,7 @@ const AlertBadge = ({ alerts, box, styles }: { alerts: Alert[]; box: Box; styles
 const Bolt = ({ poe, box, color, styles }: { poe: PoeState; box: Box; color?: string; styles: PortStyles }) => {
   const side = Math.min(box.width, box.height);
   const [w, h] = [side * 0.24, side * 0.42];
-  const disc = h * 0.6;
+  const disc = h * 0.55;
   // The disc is wider than the bolt, and stays in the port.
   const inset = poe === 'fault' ? disc - w / 2 : 0;
   const [x, y] = [box.x + 1.5 + inset, box.y + box.height - h - 1.5 - (inset && disc - h / 2)];
@@ -96,6 +103,7 @@ const numberStyle = (state: PortState, styles: PortStyles) =>
 export const PortShape = ({ port, shared, box, label, cage, look = {}, titled, styles }: PortShapeProps) => {
   const alerts = placeAlerts(port, shared);
   const title = portTitle(port, shared);
+  const fontSize = labelFontSize(label, box.width);
   return (
     <g
       role="img"
@@ -114,21 +122,21 @@ export const PortShape = ({ port, shared, box, label, cage, look = {}, titled, s
         style={look.fill ? { fill: look.fill, stroke: port.state === 'up' ? look.fill : undefined } : undefined}
       />
       {look.band && <Band color={look.band} box={box} />}
-      <Mark port={port} box={box} styles={styles} />
-      {label !== undefined && (
+      <Mark state={port.state} box={box} styles={styles} />
+      {/* Under the number, which has to stay readable. */}
+      {port.poe && (
+        <Bolt poe={port.poe} box={box} color={port.poe === 'fault' ? undefined : look.text} styles={styles} />
+      )}
+      {fontSize > 0 && (
         <text
           x={box.x + box.width / 2}
           y={box.y + box.height / 2}
           className={cx(styles.number, numberStyle(port.state, styles))}
           style={look.text ? { fill: look.text } : undefined}
-          // Three digits still fit in the port.
-          fontSize={Math.min(12, box.width * (label.length > 2 ? 0.45 : 0.55))}
+          fontSize={fontSize}
         >
           {label}
         </text>
-      )}
-      {port.poe && (
-        <Bolt poe={port.poe} box={box} color={port.poe === 'fault' ? undefined : look.text} styles={styles} />
       )}
       {alerts.length > 0 && <AlertBadge alerts={alerts} box={box} styles={styles} />}
     </g>
@@ -141,6 +149,8 @@ export const getPortStyles = (theme: GrafanaTheme2) => ({
   copper: css({ fill: theme.colors.background.primary, stroke: theme.colors.border.strong }),
   cage: css({ fill: theme.colors.background.canvas, stroke: theme.colors.text.secondary }),
   up: css({ fill: theme.colors.success.main, stroke: theme.colors.success.main }),
+  // In the legend, an active port when the colours are those of the values.
+  coloured: css({ fill: theme.colors.text.secondary, stroke: theme.colors.text.secondary }),
   // A free port is normal: it keeps its neutral outline.
   down: '',
   disabled: css({ fill: theme.colors.action.disabledBackground, stroke: theme.colors.border.medium }),

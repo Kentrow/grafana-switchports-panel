@@ -7,10 +7,14 @@ import { dataEnd } from '../data/alerts';
 import { missingColourIssue } from '../layout/issues';
 import { bandGeometry, bandLabels, portSize } from '../layout/geometry';
 import { drawnPorts, portsOf } from '../layout/ports';
+import { stateCounts } from '../layout/summary';
 import { buildModel } from '../model';
 import { Band, DEFAULT_OPTIONS, DeviceLayout, SwitchPortsOptions } from '../types';
 import { BAND_PADDING, bandRows, Faceplate } from './Faceplate';
+import { DeviceTitle } from './DeviceTitle';
 import { IssueIndicator } from './IssueIndicator';
+import { Legend } from './Legend';
+import { labelNames, portLabel } from './portLabel';
 import { PortInteractions } from './PortInteractions';
 import { PortLook, portLooks } from './portLook';
 import { portTitle } from './states';
@@ -39,10 +43,10 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   // Resolved from variables on each render, and compared as a string, so that the looks are only computed on a change.
   const colourKey = resolveList(options.valueFields, replaceVariables).join('\n');
   const model = useMemo(() => {
-    const extraLabels = [...options.cardColumns, ...colourKey.split('\n')];
+    const extraLabels = [...options.cardColumns, ...labelNames(options), ...colourKey.split('\n')];
     return buildModel(data.series, { ...options, extraLabels }, end);
   }, [data.series, options, colourKey, end]);
-  const { looks, missing } = useMemo(() => {
+  const { looks, keys, missing } = useMemo(() => {
     const valueFields = colourKey ? colourKey.split('\n') : [];
     const ports = model.devices.flatMap(portsOf);
     return portLooks(ports, model.table?.frame, { valueFields, columns: options.columns }, theme, timeZone);
@@ -51,6 +55,11 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
     () => new Map(model.devices.flatMap(drawnPorts).map((drawnPort) => [drawnPort.port.row, drawnPort])),
     [model.devices]
   );
+  const labelOf = useMemo(
+    () => portLabel(options, model.table?.frame, fieldConfig.defaults),
+    [options, model.table, fieldConfig.defaults]
+  );
+  const counts = useMemo(() => stateCounts(model.devices), [model.devices]);
   const issues = useMemo(() => [...missing.map(missingColourIssue), ...model.issues], [missing, model.issues]);
   const drawn = useMemo(
     () =>
@@ -105,7 +114,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
       >
         {drawn.map(({ layout, bands }) => (
           <section key={layout.device} className={styles.device} data-testid={`device-${layout.device}`}>
-            {layout.device && <h6 className={styles.title}>{layout.device}</h6>}
+            <DeviceTitle device={layout} showSummary={options.showSummary} />
             {bands.map(({ band, management, label, geometry }, i) => (
               <div key={i} className={styles.band}>
                 {label && (
@@ -120,6 +129,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
                   management={management}
                   looks={looks}
                   titled={!options.tooltip}
+                  labelOf={labelOf}
                   label={[layout.device, label].filter(Boolean).join(' ') || 'Switch'}
                 />
               </div>
@@ -148,15 +158,15 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
           </section>
         ))}
       </PortInteractions>
+      {options.showLegend && <Legend counts={counts} keys={keys} />}
     </div>
   );
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  panel: css({ position: 'relative' }),
+  panel: css({ position: 'relative', display: 'flex', flexDirection: 'column' }),
   message: css({ color: theme.colors.text.secondary, padding: theme.spacing(1) }),
   device: css({ marginBottom: theme.spacing(2) }),
-  title: css({ margin: theme.spacing(0, 0, 0.5), fontSize: theme.typography.pxToRem(14) }),
   band: css({ display: 'flex', alignItems: 'center', marginBottom: theme.spacing(0.5) }),
   bandLabel: css({
     flex: 'none',

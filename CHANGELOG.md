@@ -23,3 +23,6 @@
 - Card of a port on hover: state, description, speed, value, VLAN, PoE, aggregate, alerts, and the other columns. Options
   Tooltip and Card columns, which also accepts the labels of the series.
 - Data links of Grafana on the ports, with the columns of the port: one is followed on click, several open a menu.
+- Legend, with the ports by state and the key of the colours, and summary next to the name of each switch: active ports,
+  free ones and ports in alert, then the alerts that no port shows. Options Show legend and Show summary.
+- Options Port label and Label template: the number, the value, the VLAN, or any column of the port.

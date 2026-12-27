@@ -230,6 +230,45 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
           ],
         },
       })
+      .addTextInput({
+        path: 'labelTemplate',
+        name: 'Label template',
+        description:
+          'Optional, replaces the port label. {column} is any column of the port, such as {number} {vlan}; {value} is the colour value with its unit.',
+        category: DISPLAY,
+        defaultValue: DEFAULT_OPTIONS.labelTemplate,
+        settings: { placeholder: '{number} {vlan}' },
+      })
+      .addSelect({
+        path: 'label',
+        name: 'Port label',
+        description: 'Text written on the ports, where it fits.',
+        category: DISPLAY,
+        defaultValue: DEFAULT_OPTIONS.label,
+        showIf: ({ labelTemplate }) => !labelTemplate?.trim(),
+        settings: {
+          options: [
+            { value: 'number', label: 'Number' },
+            { value: 'value', label: 'Value' },
+            { value: 'vlan', label: 'VLAN' },
+            { value: 'none', label: 'None' },
+          ],
+        },
+      })
+      .addBooleanSwitch({
+        path: 'showSummary',
+        name: 'Show summary',
+        description: 'Active ports, free ports and ports in alert, next to the name of each switch.',
+        category: DISPLAY,
+        defaultValue: DEFAULT_OPTIONS.showSummary,
+      })
+      .addBooleanSwitch({
+        path: 'showLegend',
+        name: 'Show legend',
+        description: 'Ports by state, and key of the colours.',
+        category: DISPLAY,
+        defaultValue: DEFAULT_OPTIONS.showLegend,
+      })
       .addBooleanSwitch({
         path: 'tooltip',
         name: 'Tooltip',

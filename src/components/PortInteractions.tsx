@@ -18,6 +18,7 @@ interface Props extends CardContext {
   looks: Map<Port, PortLook>;
   links: LinkContext;
   tooltip: boolean;
+  /** Size of the panel, that the card stays in: it may cover the legend. */
   width: number;
   height: number;
   children: React.ReactNode;
@@ -87,7 +88,7 @@ export function PortInteractions({ ports, looks, links, tooltip, width, height, 
 
   const drawn = hover === null ? undefined : ports.get(hover);
   return (
-    <div ref={panelRef} className={styles.panel} style={{ width, height }}>
+    <div ref={panelRef} className={styles.panel}>
       <div
         className={cx(styles.scroll, hasLinks(context.table, links.defaults) && styles.clickable)}
         onMouseMove={onMouseMove}
@@ -120,7 +121,7 @@ export function PortInteractions({ ports, looks, links, tooltip, width, height, 
 }
 
 const getStyles = (theme: GrafanaTheme2) => ({
-  panel: css({ position: 'relative' }),
+  panel: css({ position: 'relative', flex: 1, minHeight: 0 }),
   scroll: css({ width: '100%', height: '100%', overflow: 'auto' }),
   clickable: css({ '[data-row]': { cursor: 'pointer' } }),
   card: css({
