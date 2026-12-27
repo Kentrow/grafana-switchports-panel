@@ -1,6 +1,8 @@
-// Writes the generated fixtures of tests/fixtures: large.csv, 24 switches of 48 copper ports and 4 cages, for the
-// performance budgets of the specification (section 8). Deterministic: the CI fails when the committed file differs
-// from what this script writes. Run with `npm run fixtures`.
+// Writes the generated fixtures of tests/fixtures. Deterministic: the CI fails when the committed files differ from what
+// this script writes. Run with `npm run fixtures`.
+// - large.csv: 24 switches of 48 copper ports and 4 cages, for the performance budgets.
+// - The others are made-up switches, each for a rule of the placement, with names seen on real ones. The captures of
+//   real devices are apart, in tests/fixtures/captures.
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,3 +37,145 @@ for (let s = 1; s <= 24; s++) {
   }
 }
 writeFileSync(join(ROOT, 'tests', 'fixtures', 'large.csv'), `${rows.join('\n')}\n`);
+
+/** Ports from-to of a prefix, with their speed. */
+const span = (prefix, from, to, speed) =>
+  Array.from({ length: to - from + 1 }, (_, i) => ({ name: `${prefix}${from + i}`, speed }));
+/** The same ports broken out into lanes from-to, after a separator. */
+const lanes = (ports, separator, from, to, speed) =>
+  ports.flatMap(({ name }) => span(`${name}${separator}`, from, to, speed));
+const VIRTUAL = 53;
+const virtual = (...names) => names.map((name) => ({ name, type: VIRTUAL, connector: 2 }));
+
+/** Devices to a CSV of IF-MIB values. A status may be given; the others are drawn, two links out of three up. */
+function writeSwitches(file, devices, seed) {
+  const draw = random(seed);
+  const lines = ['device,port,status,speed,type,connector'];
+  for (const [device, interfaces] of Object.entries(devices)) {
+    for (const { name, speed = '', type = 6, connector = 1, status = draw() < 0.65 ? 1 : 2 } of interfaces) {
+      lines.push([device, name, status, speed, type, connector].join(','));
+    }
+  }
+  writeFileSync(join(ROOT, 'tests', 'fixtures', `${file}.csv`), `${lines.join('\n')}\n`);
+}
+
+const management = (name) => ({ name, speed: 1000 });
+
+writeSwitches(
+  'stack',
+  {
+    'sw-stack-01': [
+      management('Gi0/0'),
+      ...[1, 2, 3].flatMap((m) => [...span(`Gi${m}/0/`, 1, 48, 1000), ...span(`Te${m}/1/`, 1, 4, 10000)]),
+      ...virtual('Vl1', 'Vl10', 'Po1', 'StackPort1', 'StackSub-St1-1'),
+    ],
+  },
+  1
+);
+
+writeSwitches(
+  'chassis',
+  {
+    'sw-core-01': [management('mgmt0'), ...[1, 2, 3, 4].flatMap((m) => span(`Ethernet${m}/`, 1, 48, 10000))],
+    // The supervisors in the middle have a few ports of their own.
+    'sw-core-02': [
+      ...span('Gi1/', 1, 48, 1000),
+      ...span('Te2/', 1, 4, 10000),
+      ...span('Te3/', 1, 4, 10000),
+      ...span('Gi4/', 1, 48, 1000),
+    ],
+  },
+  2
+);
+
+writeSwitches(
+  'breakout',
+  {
+    'nx-os': [
+      management('mgmt0'),
+      ...span('Ethernet1/', 1, 48, 25000),
+      ...lanes(span('Ethernet1/', 49, 50), '/', 1, 4, 25000),
+      ...span('Ethernet1/', 51, 54, 100000),
+    ],
+    eos: [
+      management('Management1'),
+      ...span('Ethernet', 1, 48, 25000),
+      ...lanes(span('Ethernet', 49, 50), '/', 1, 4, 25000),
+      ...lanes(span('Ethernet', 51, 54), '/', 1, 1, 100000),
+    ],
+    junos: [
+      management('em0'),
+      ...span('xe-0/0/', 0, 47, 10000),
+      ...lanes(span('xe-0/0/', 48, 49), ':', 0, 3, 10000),
+      ...span('et-0/0/', 50, 53, 40000),
+    ],
+    'aos-cx': [
+      management('mgmt'),
+      ...span('1/1/', 1, 48, 25000),
+      ...span('1/1/', 49, 52, 100000),
+      ...lanes(span('1/1/', 49, 52), ':', 1, 4).map((lane) => ({ ...lane, status: 2 })),
+    ],
+    cumulus: [
+      management('eth0'),
+      ...span('swp', 1, 28, 100000),
+      ...lanes(span('swp', 29, 32), 's', 0, 3, 25000),
+      ...virtual('lo', 'bridge', 'bond1', 'peerlink.4094'),
+    ],
+  },
+  3
+);
+
+writeSwitches(
+  'zero-based',
+  {
+    'ex-access-01': [
+      management('me0'),
+      ...span('ge-0/0/', 0, 47, 1000),
+      ...lanes(span('ge-0/0/', 0, 47), '.', 0, 0).map(({ name }) => ({ name, type: VIRTUAL, connector: 2 })),
+      ...span('xe-0/1/', 0, 3, 10000),
+      ...virtual('irb', 'lo0', 'vcp-255/1/0'),
+    ],
+  },
+  4
+);
+
+writeSwitches(
+  'shared-cages',
+  {
+    'sw-access-01': [
+      ...span('Gi1/0/', 1, 24, 1000),
+      ...span('Gi1/1/', 1, 4, 1000).map((port, i) => ({ ...port, status: i === 1 ? 1 : 2 })),
+      ...span('Te1/1/', 1, 8, 10000).map((port, i) => ({ ...port, status: i === 0 ? 1 : 2 })),
+      ...span('Fo1/1/', 1, 2, 40000).map((port) => ({ ...port, status: 2 })),
+    ],
+  },
+  5
+);
+
+writeSwitches(
+  'restarted-numbers',
+  {
+    'catalyst-3560': [...span('Fa0/', 1, 48, 100), ...span('Gi0/', 1, 4, 1000)],
+    'catalyst-2960s': [...span('Gi1/0/', 1, 48, 1000), ...span('Te1/0/', 1, 2, 10000)],
+    mikrotik: [...span('ether', 1, 24, 1000), ...span('sfp-sfpplus', 1, 4, 10000)],
+  },
+  6
+);
+
+writeSwitches(
+  'noise',
+  {
+    'sw-noise-01': [
+      ...span('Gi1/0/', 1, 6, 1000),
+      // 7 to 10 are missing, 12 is given twice.
+      ...span('Gi1/0/', 11, 24, 1000),
+      { name: 'Gi1/0/12', speed: 1000 },
+      // Real ports without their module: no connector, and not present.
+      ...span('Te1/1/', 1, 2, 10000).map((port) => ({ ...port, connector: 2, status: 6 })),
+      ...virtual('Vlan1', 'Vl10', 'Loopback0', 'Port-channel1', 'Po2', 'Tunnel5', 'Null0', 'lag1', 'irb'),
+      { name: 'Uplink to core' },
+      { name: 'Gi1/2/3/4/5' },
+    ],
+  },
+  7
+);
