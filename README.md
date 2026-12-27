@@ -6,7 +6,8 @@
 The front panel of your switches, port by port, laid out from the interface names and coloured by link state or by any
 metric. Data comes from any source that returns a table or labelled series.
 
-**Work in progress**: the panel does not draw the ports yet.
+**Work in progress**: the panel draws the ports at their place. The colours, the port card, the alerts and the labelled
+series come next.
 
 **[User documentation](src/README.md)**: it is also the page of the plugin in the Grafana catalog.
 
