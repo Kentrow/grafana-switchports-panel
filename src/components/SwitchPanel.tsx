@@ -16,6 +16,7 @@ import { ClearHighlight } from './ClearHighlight';
 import { DeviceTitle } from './DeviceTitle';
 import { IssueIndicator } from './IssueIndicator';
 import { Legend } from './Legend';
+import { deviceLinks, hasLinks, LinkContext } from './links';
 import { labelNames, portLabel } from './portLabel';
 import { PortInteractions } from './PortInteractions';
 import { PortLook, portLooks } from './portLook';
@@ -89,6 +90,19 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
     );
   }
 
+  const { table } = model;
+  const links: LinkContext = { defaults: fieldConfig.defaults.links, replaceVariables, timeZone };
+  const linksOf = new Map(
+    model.devices.map((d) => [
+      d.device,
+      deviceLinks(
+        table,
+        portsOf(d).map((port) => port.row),
+        links
+      ),
+    ])
+  );
+  const keyboard = hasLinks(table, links.defaults) ? 'button' : options.tooltip ? 'img' : undefined;
   const labelled = drawn.some(({ bands }) => bands.some((b) => b.label));
   const size = portSize(
     width - SCROLLBAR - 2 * BAND_PADDING - (labelled ? LABEL_WIDTH : 0),
@@ -109,18 +123,20 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
       <PortInteractions
         ports={ports}
         looks={looks}
-        table={model.table}
+        table={table}
+        drawn={drawn}
+        deviceLinks={linksOf}
         columns={options.columns}
         cardColumns={options.cardColumns}
         defaults={fieldConfig.defaults}
-        links={{ defaults: fieldConfig.defaults.links, replaceVariables, timeZone }}
+        links={links}
         tooltip={options.tooltip}
         width={width}
         height={height}
       >
         {drawn.map(({ device, bands }) => (
           <section key={device.device} className={styles.device} data-testid={`device-${device.device}`}>
-            <DeviceTitle device={device} showSummary={options.showSummary} />
+            <DeviceTitle device={device} links={linksOf.get(device.device) ?? []} showSummary={options.showSummary} />
             {bands.map((band, i) => (
               <div key={i} className={styles.band}>
                 {band.label && (
@@ -134,6 +150,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
                   looks={looks}
                   titled={!options.tooltip}
                   highlighted={highlighted}
+                  keyboard={keyboard}
                   labelOf={labelOf}
                   label={[device.device, band.label].filter(Boolean).join(' ') || 'Switch'}
                 />
@@ -150,9 +167,10 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
                       styles[port.state],
                       emphasisOf(port, highlighted) === 'highlight' && styles.highlighted
                     )}
-                    role="img"
-                    aria-label={portTitle(port)}
-                    title={options.tooltip ? undefined : portTitle(port)}
+                    tabIndex={keyboard && -1}
+                    role={keyboard ?? 'img'}
+                    aria-label={portTitle(port, [], looks.get(port))}
+                    title={options.tooltip ? undefined : portTitle(port, [], looks.get(port))}
                     data-row={port.row}
                     data-emphasis={emphasisOf(port, highlighted)}
                     style={chipStyle(looks.get(port), emphasisOf(port, highlighted))}

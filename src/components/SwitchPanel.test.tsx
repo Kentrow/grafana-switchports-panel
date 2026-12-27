@@ -68,6 +68,15 @@ describe('SwitchPanel', () => {
     );
   });
 
+  it('names each port with its state, its description, its value and its alerts', () => {
+    const table = csvToFrame('port,status,description,load\n1,up,Reception,12\n2,down,,\n', 'A');
+    const alerts = csvToFrame('alertname,port\nErrors,1\n', 'B');
+    render(<SwitchPanel {...panelProps([table, alerts], { valueFields: ['load'] })} />);
+    const name = (port: string) => screen.getByTestId(`port-${port}`).getAttribute('aria-label');
+    expect(name('1')).toBe('1: link up, Reception, load 12, 1 alert: Errors');
+    expect(name('2')).toBe('2: no link');
+  });
+
   it('draws the missing numbers without a port', () => {
     draw('noise');
     expect(document.querySelectorAll('[data-empty]')).toHaveLength(4);
@@ -80,11 +89,11 @@ describe('SwitchPanel', () => {
       return [port.getAttribute('data-state'), port.getAttribute('aria-label')];
     };
     expect([1, 2, 3, 4, 5, 6].map((n) => told(`Gi1/0/${n}`))).toEqual([
-      ['up', 'Gi1/0/1: link up'],
+      ['up', 'Gi1/0/1: link up, Reception'],
       ['down', 'Gi1/0/2: no link'],
-      ['disabled', 'Gi1/0/3: disabled'],
-      ['fault', 'Gi1/0/4: fault'],
-      ['expected', 'Gi1/0/5: no link, expected up'],
+      ['disabled', 'Gi1/0/3: disabled, Spare'],
+      ['fault', 'Gi1/0/4: fault, Meeting room'],
+      ['expected', 'Gi1/0/5: no link, expected up, Access point floor 1'],
       ['unknown', 'Gi1/0/6: not monitored'],
     ]);
     expect(told('Te1/1/1')).toEqual(['absent', 'Te1/1/1: no module']);

@@ -6,7 +6,7 @@ import { DrawnBand, laneGrid } from '../layout/geometry';
 import { Block, Port, Slot } from '../types';
 import { LabelOf } from './portLabel';
 import { PortLook } from './portLook';
-import { Box, emphasisOf, getPortStyles, PortShape, PortStyles } from './PortShape';
+import { Box, emphasisOf, getPortStyles, KeyboardRole, PortShape, PortStyles } from './PortShape';
 
 /** Space around the ports of a band, in pixels. */
 export const BAND_PADDING = 6;
@@ -31,19 +31,20 @@ interface SlotShapeProps {
   looks: Map<Port, PortLook>;
   titled: boolean;
   highlighted?: Set<number>;
+  keyboard?: KeyboardRole;
   labelOf: LabelOf;
   styles: PortStyles;
   emptyStyle: string;
 }
 
 const SlotShape = (props: SlotShapeProps) => {
-  const { slot, box, cage, looks, titled, highlighted, labelOf, styles, emptyStyle } = props;
+  const { slot, box, cage, looks, titled, highlighted, keyboard, labelOf, styles, emptyStyle } = props;
   if (slot.kind === 'empty') {
     return <rect {...box} rx={cage ? 0 : 3} className={emptyStyle} data-empty={slot.number} />;
   }
   if (slot.kind === 'port') {
     const { port, shared, number } = slot;
-    const shape = { port, shared, box, cage, titled, emphasis: emphasisOf(port, highlighted), styles };
+    const shape = { port, shared, box, cage, titled, emphasis: emphasisOf(port, highlighted), keyboard, styles };
     const look = looks.get(port);
     return <PortShape {...shape} label={labelOf(port, String(number), look)} look={look} />;
   }
@@ -54,7 +55,7 @@ const SlotShape = (props: SlotShapeProps) => {
         port ? (
           <PortShape
             key={i}
-            {...{ port, shared: slot.shared, box: boxes[i], titled, styles }}
+            {...{ port, shared: slot.shared, box: boxes[i], titled, keyboard, styles }}
             cage
             emphasis={emphasisOf(port, highlighted)}
             // The number is that of the whole cage.
@@ -78,6 +79,7 @@ interface FaceplateProps {
   titled: boolean;
   /** Rows of the highlighted ports, when there are some. */
   highlighted?: Set<number>;
+  keyboard?: KeyboardRole;
   labelOf: LabelOf;
   /** Read by the screen readers. */
   label: string;
@@ -90,6 +92,7 @@ export const Faceplate = memo(function Faceplate({
   looks,
   titled,
   highlighted,
+  keyboard,
   labelOf,
   label,
 }: FaceplateProps) {
@@ -114,6 +117,7 @@ export const Faceplate = memo(function Faceplate({
         looks={looks}
         titled={titled}
         highlighted={highlighted}
+        keyboard={keyboard}
         labelOf={labelOf}
         styles={portStyles}
         emptyStyle={styles.empty}
@@ -141,6 +145,7 @@ export const Faceplate = memo(function Faceplate({
           look={looks.get(port)}
           titled={titled}
           emphasis={emphasisOf(port, highlighted)}
+          keyboard={keyboard}
           styles={portStyles}
         />
       ))}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { DataFrame, DataLink } from '@grafana/data';
 import { locationService } from '@grafana/runtime';
 import { csvToFrame, loadFixture } from '../testing/fixtures';
@@ -169,5 +169,126 @@ describe('aggregates', () => {
     hover('Gi1/0/1');
     expect(peers()).toEqual([]);
     expect(jest.mocked(Faceplate).mock.calls.length).toBe(renders);
+  });
+});
+
+describe('keyboard', () => {
+  const DETAILS = { title: 'Details', url: '/d/port' };
+  const port = (name: string) => screen.getByTestId(`port-${name}`);
+  const focused = () => document.activeElement?.getAttribute('data-port');
+  const focus = (name: string) => act(() => port(name).focus());
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+  const stops = () =>
+    [...document.querySelectorAll('[data-port][tabindex="0"]')].map((p) => p.getAttribute('data-port'));
+
+  it('makes one stop of all the ports, which stays on the last one visited', () => {
+    const { rerender } = draw(loadFixture('stack'));
+    expect(stops()).toEqual(['Gi0/0']);
+    focus('Gi1/0/1');
+    press('ArrowRight');
+    expect([focused(), stops()]).toEqual(['Gi1/0/3', ['Gi1/0/3']]);
+    // A refresh of the data does not move it.
+    rerender(<SwitchPanel {...panelProps(loadFixture('stack'))} />);
+    expect([focused(), stops()]).toEqual(['Gi1/0/3', ['Gi1/0/3']]);
+  });
+
+  it('gives the stop to another port when its own is not drawn any more', () => {
+    const { rerender } = draw(loadFixture('stack'));
+    focus('Te1/1/1');
+    rerender(<SwitchPanel {...panelProps(loadFixture('stack'), { hidden: ['Te*'] })} />);
+    expect(stops()).toEqual(['Gi0/0']);
+  });
+
+  it('moves with the arrow keys, Home and End, and shows the card of the port', () => {
+    draw(loadFixture('stack'));
+    focus('Gi1/0/1');
+    const way = ['ArrowDown', 'End', 'ArrowUp', 'ArrowRight', 'Home'].map((key) => {
+      press(key);
+      return focused();
+    });
+    expect(way).toEqual(['Gi1/0/2', 'Te1/1/4', 'Te1/1/3', 'Te1/1/3', 'Gi0/0']);
+    expect(screen.getByTestId('port-card')).toHaveTextContent('Gi0/0');
+  });
+
+  it('marks the aggregate of the port that has the focus', () => {
+    draw(loadFixture('views'));
+    focus('Te1/1/1');
+    expect(port('Te1/1/2')).toHaveAttribute('data-peer');
+  });
+
+  it('closes the card with Escape, then leaves the key to Grafana', () => {
+    const outside = jest.fn();
+    render(
+      <div onKeyDown={(event) => outside(event.key)}>
+        <SwitchPanel {...panelProps(loadFixture('views'))} />
+      </div>
+    );
+    focus('Gi1/0/1');
+    press('Escape');
+    expect([screen.queryByTestId('port-card'), outside.mock.calls.length]).toEqual([null, 0]);
+    press('Escape');
+    expect(outside).toHaveBeenCalledWith('Escape');
+  });
+
+  it('follows the only link with Enter or Space', () => {
+    const push = jest.spyOn(locationService, 'push').mockImplementation(() => {});
+    push.mockClear();
+    draw(loadFixture('views'), {}, [DETAILS]);
+    expect(port('Gi1/0/1')).toHaveAttribute('role', 'button');
+    focus('Gi1/0/1');
+    press('Enter');
+    press(' ');
+    expect(push.mock.calls).toEqual([['/d/port'], ['/d/port']]);
+  });
+
+  it('opens the menu of several links, and comes back to the port once closed', () => {
+    draw(loadFixture('views'), {}, [DETAILS, { title: 'Other', url: '/d/other' }]);
+    focus('Gi1/0/1');
+    press('Enter');
+    expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+    fireEvent.keyDown(screen.getAllByRole('menuitem')[0], { key: 'Escape' });
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    expect(focused()).toBe('Gi1/0/1');
+  });
+
+  it('leaves alone the ports that have neither a card nor a link', () => {
+    draw(loadFixture('views'), { tooltip: false });
+    expect(stops()).toEqual([]);
+    expect(port('Gi1/0/1')).not.toHaveAttribute('tabindex');
+  });
+
+  it('keeps the card at the pointer when a click gives the focus', () => {
+    draw(loadFixture('views'));
+    fireEvent.mouseMove(shape('Gi1/0/1'), { clientX: 50, clientY: 40 });
+    const place = () => screen.getByTestId('port-card').parentElement!.style.left;
+    const before = place();
+    fireEvent.mouseDown(shape('Gi1/0/1'));
+    focus('Gi1/0/1');
+    expect(place()).toBe(before);
+  });
+});
+
+describe('links of a switch', () => {
+  const SWITCH = { title: 'Switch', url: '/d/switch' };
+
+  it('makes a link of its name when there is one', () => {
+    const push = jest.spyOn(locationService, 'push').mockImplementation(() => {});
+    push.mockClear();
+    draw(loadFixture('views'), {}, [SWITCH]);
+    const name = screen.getByRole('link', { name: 'sw-hq-01' });
+    expect(name).toHaveAttribute('href', '/d/switch');
+    fireEvent.click(name);
+    expect(push).toHaveBeenCalledWith('/d/switch');
+  });
+
+  it('opens a menu when there are several', () => {
+    draw(loadFixture('views'), {}, [SWITCH, { title: 'NetBox', url: '/netbox' }]);
+    fireEvent.click(screen.getByRole('button', { name: 'sw-hq-01' }));
+    expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Switch', 'NetBox']);
+  });
+
+  it('leaves the name as a text without link', () => {
+    draw(loadFixture('views'));
+    expect(screen.getByRole('heading', { name: 'sw-hq-01' }).querySelector('a, button')).toBeNull();
   });
 });

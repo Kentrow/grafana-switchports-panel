@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { Alert, PoeState, Port, PortState } from '../types';
@@ -18,6 +18,9 @@ export interface Box {
 /** While some ports are highlighted, the others are dimmed. */
 export type Emphasis = 'highlight' | 'dim';
 
+/** What a port is for the keyboard: a button when it has links, an image that shows its card, or nothing. */
+export type KeyboardRole = 'button' | 'img';
+
 export const emphasisOf = (port: Port, highlighted: Set<number> | undefined): Emphasis | undefined =>
   highlighted && (highlighted.has(port.row) ? 'highlight' : 'dim');
 
@@ -35,6 +38,7 @@ interface PortShapeProps {
   /** Tooltip of the browser, when there is no card. */
   titled: boolean;
   emphasis?: Emphasis;
+  keyboard?: KeyboardRole;
   styles: PortStyles;
 }
 
@@ -120,14 +124,30 @@ const Ring = ({ box: { x, y, width, height }, styles }: { box: Box; styles: Port
 const numberStyle = (state: PortState, styles: PortStyles) =>
   state === 'up' || state === 'fault' || state === 'disabled' ? styles[`${state}Number`] : undefined;
 
-export const PortShape = (props: PortShapeProps) => {
-  const { port, shared, box, label, cage, look = {}, titled, emphasis, styles } = props;
+/** The same drawing: the box is made anew on each render, the rest comes from the data. */
+function isSame({ box: a, ...before }: PortShapeProps, { box: b, ...after }: PortShapeProps): boolean {
+  const keys = Object.keys(after) as Array<keyof typeof after>;
+  return (
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height &&
+    keys.length === Object.keys(before).length &&
+    keys.every((key) => before[key] === after[key])
+  );
+}
+
+/** One port. A change of highlight draws again only those whose emphasis changes. */
+export const PortShape = memo(function PortShape(props: PortShapeProps) {
+  const { port, shared, box, label, cage, look = {}, titled, emphasis, keyboard, styles } = props;
   const alerts = placeAlerts(port, shared);
-  const title = portTitle(port, shared);
+  const title = portTitle(port, shared, look);
   const fontSize = labelFontSize(label, box.width);
   return (
     <g
-      role="img"
+      // The panel makes one port the tab stop, and moves the focus with the arrow keys.
+      tabIndex={keyboard && -1}
+      role={keyboard ?? 'img'}
       aria-label={title}
       data-testid={`port-${port.name}`}
       data-port={port.name}
@@ -165,7 +185,7 @@ export const PortShape = (props: PortShapeProps) => {
       {alerts.length > 0 && <AlertBadge alerts={alerts} box={box} styles={styles} />}
     </g>
   );
-};
+}, isSame);
 
 const count = { textAnchor: 'middle', dominantBaseline: 'central', fontWeight: 'bold' } as const;
 
