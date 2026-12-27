@@ -31,18 +31,26 @@ series come next.
 
 One row per port, in one table. Only the name of the port is required. The columns are found by name, ignoring case.
 
-| Column                               | Also found as                    | Use                                                         |
-| ------------------------------------ | -------------------------------- | ----------------------------------------------------------- |
-| `port`                               | `ifName`, `interface`, `ifDescr` | Name of the interface, which gives its place                |
-| `device`                             | `instance`, `host`               | Switch; without it, all the rows are one switch             |
-| `status`                             | `ifOperStatus`                   | Decides between interfaces of the same place                |
-| `speed`                              | `ifHighSpeed`                    | Same, when no link is active; Mbit/s                        |
-| `type`                               | `ifType`                         | Leaves out virtual interfaces; NetBox types also tell cages |
-| `connector`                          | `ifConnectorPresent`             | False leaves out an interface whose name gives no place     |
-| `mgmt_only`                          |                                  | True for the management port                                |
-| `member`, `module`, `number`, `lane` |                                  | Place of the port, instead of the one its name gives        |
+| Column                               | Also found as                               | Use                                                                         |
+| ------------------------------------ | ------------------------------------------- | --------------------------------------------------------------------------- |
+| `port`                               | `ifName`, `interface`, `ifDescr`, `port_id` | Name of the interface, which gives its place                                |
+| `device`                             | `instance`, `host`                          | Switch; without it, all the rows are one switch                             |
+| `status`                             | `ifOperStatus`                              | Decides between interfaces of the same place                                |
+| `speed`                              | `ifHighSpeed`                               | Same, when no link is active; Mbit/s                                        |
+| `type`                               | `ifType`                                    | Leaves out virtual interfaces; NetBox types also tell cages                 |
+| `connector`                          | `ifConnectorPresent`                        | False leaves out an interface whose name gives no place                     |
+| `mgmt_only`                          |                                             | True for the management port                                                |
+| `ifDescr`                            |                                             | Second name, next to `ifName`: tells the aggregates that are named as ports |
+| `member`, `module`, `number`, `lane` | `port_num` for `number`                     | Place of the port, instead of the one its name gives                        |
 
 Give the `type` when you can: without it, a virtual interface with an unusual name is drawn as a port.
+
+### UniFi
+
+Over SNMP, keep `ifDescr` next to `ifName`, and give `ifType` for a USW-Flex-XG.
+
+With [UnPoller](https://unpoller.com), the panel finds `port_id` and `port_num`, and takes the switch from `name`. Set
+`dead_ports = true` in the Prometheus section of UnPoller: by default, it leaves out the ports without link.
 
 ## Placement
 

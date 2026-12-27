@@ -46,9 +46,10 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
   `quick-start.csv` are written by `npm run fixtures`, `large.csv` with 24 switches and 1248 ports among them.
 - `tests/fixtures/captures/` holds the interfaces of real devices, anonymised, written by `npm run capture` from a
   Prometheus or from `snmpbulkwalk`: see `scripts/capture-ports.mjs`. The rules that read interface names are checked
-  against them. Raw walks stay in `captures/`, which git ignores.
+  against them. Raw walks stay in `captures/`, which git ignores. Those named `lab-` come from the simulated switches
+  of [lab/](lab/README.md), which run the real system of the vendor.
 - `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the dashboard of the e2e
-  tests, and `live.json`, the Prometheus recipe on the metrics of `dev/exporter`.
+  tests, `live.json`, the Prometheus recipe on the metrics of `dev/exporter`, and `lab.json`, the switches of `lab/`.
 - Never edit the generated fixtures or `provisioning/dashboards/*.json` by hand: change the scripts of `scripts/` and
   run them. The CI fails when the committed files differ from what the scripts write.
 
