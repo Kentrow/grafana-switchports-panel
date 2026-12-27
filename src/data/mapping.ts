@@ -20,6 +20,7 @@ const COLUMNS: Record<keyof ColumnMapping, readonly string[]> = {
   mgmt_only: ['mgmt_only'],
   expected: ['expected'],
   ifDescr: ['ifDescr'],
+  model: ['model'],
   member: ['member'],
   module: ['module'],
   number: ['number', 'port_num'],
@@ -37,7 +38,7 @@ export interface PortsTable {
 
 export interface TableOptions {
   /** Tables chosen by refId or name. */
-  frames: { ports?: string; alerts?: string };
+  frames: { ports?: string; alerts?: string; layouts?: string };
   /** Fields to read for the columns that have another name. */
   columns: ColumnMapping;
 }
@@ -143,7 +144,7 @@ export function readPorts(
   const [speed, type, connector] = [reader('speed'), reader('type'), reader('connector')];
   const [mgmtOnly, descr] = [reader('mgmt_only'), reader('ifDescr')];
   const [description, vlan] = [reader('description'), reader('vlan')];
-  const [poe, lag] = [reader('poe_status'), reader('lag')];
+  const [poe, lag, model] = [reader('poe_status'), reader('lag'), reader('model')];
   const named = columnFields(frame, 'ifDescr', columns)[0] === name;
   const parts = POSITION_PARTS.map((part) => ({ part, read: reader(part) }));
   const number = reader('number');
@@ -185,6 +186,7 @@ export function readPorts(
       vlan: toText(vlan(row)),
       poe: poeState(poe(row)),
       lag: toText(lag(row)),
+      model: toText(model(row)),
       descr: named ? undefined : toText(descr(row)),
       imposed,
     });

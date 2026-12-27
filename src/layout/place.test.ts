@@ -1,8 +1,14 @@
-import { Port, PortState } from '../types';
+import { LayoutBlock, Port, PortState } from '../types';
 import { describeLayout } from '../testing/describe';
 import { placePorts, PlaceOptions } from './place';
 
 const OPTIONS: PlaceOptions = { naming: 'auto', rows: 'auto', hidden: [], showManagement: true };
+
+/** A block of the layouts table. */
+const block = (first: number, last: number, more: Partial<LayoutBlock> = {}): LayoutBlock => ({
+  ...{ first, last, step: 1, order: 'column' },
+  ...more,
+});
 
 const port = (name: string, more: Partial<Port> = {}): Port => ({
   name,
@@ -15,18 +21,20 @@ const port = (name: string, more: Partial<Port> = {}): Port => ({
 const ports = (prefix: string, from: number, to: number, more: Partial<Port> = {}) =>
   Array.from({ length: to - from + 1 }, (_, i) => port(`${prefix}${from + i}`, more));
 
-const place = (list: Port[], options: Partial<PlaceOptions> = {}) =>
+const place = (list: Port[], options: Partial<PlaceOptions> = {}, layouts: LayoutBlock[] = []) =>
   placePorts(
     list.map((p, row) => ({ ...p, row })),
-    { ...OPTIONS, ...options }
+    { ...OPTIONS, ...options },
+    layouts
   );
-const bandsOf = (list: Port[], options?: Partial<PlaceOptions>) => place(list, options).devices[0].bands;
+const bandsOf = (list: Port[], options?: Partial<PlaceOptions>, layouts?: LayoutBlock[]) =>
+  place(list, options, layouts).devices[0].bands;
 /** Name of the port at each slot of a block. */
 const slotsOf = (list: Port[], band = 0, block = 0) =>
   bandsOf(list)[band].blocks[block].slots.map((s) => (s.kind === 'port' ? s.port.name : s.kind));
 /** Shape of each block of each band: media, rows, first and last numbers. */
-const shape = (list: Port[], options?: Partial<PlaceOptions>) =>
-  bandsOf(list, options).map((b) =>
+const shape = (list: Port[], options?: Partial<PlaceOptions>, layouts?: LayoutBlock[]) =>
+  bandsOf(list, options, layouts).map((b) =>
     b.blocks.map(({ media, rows, slots }) => `${media} ${rows}x ${slots[0].number}-${slots[slots.length - 1].number}`)
   );
 
@@ -361,6 +369,119 @@ describe('position given by the data', () => {
       { port: { name: 'left' }, shared: [{ name: 'right' }] },
     ]);
     expect(issues).toMatchObject([{ kind: 'same-position', level: 'warning' }]);
+  });
+});
+
+describe('blocks of the layouts table', () => {
+  const access = ports('Gi1/0/', 1, 24);
+  const rowsOf = (list: Port[], layouts: LayoutBlock[]) =>
+    describeLayout({ devices: place(list, {}, layouts).devices, issues: [] })
+      .split('\n')
+      .slice(2)
+      .map((line) => line.trim());
+
+  it('are drawn from left to right, in the order of the table', () => {
+    expect(shape(access, {}, [block(13, 24), block(1, 12)])).toEqual([['copper 1x 13-24', 'copper 1x 1-12']]);
+  });
+
+  it('are filled one row after the other when the table says so', () => {
+    expect(rowsOf(ports('port', 1, 8), [block(1, 8, { rows: 2, order: 'row' })])).toEqual(['1 2 3 4', '5 6 7 8']);
+    expect(rowsOf(ports('port', 1, 7), [block(1, 7, { rows: 2, order: 'row' })])).toEqual(['1 2 3 4', '5 6 7']);
+  });
+
+  it('have as many rows as the largest block of the module, unless the table says otherwise', () => {
+    const list = ports('port', 1, 28);
+    expect(shape(list, {}, [block(1, 24), block(25, 28, { media: 'cage' })])).toEqual([
+      ['copper 2x 1-24', 'cage 2x 25-28'],
+    ]);
+    expect(shape(list, {}, [block(1, 24, { rows: 1 }), block(25, 28)])).toEqual([
+      ['copper 1x 1-24', 'copper 2x 25-28'],
+    ]);
+    expect(shape(list, { rows: 1 }, [block(1, 24)])[0][0]).toBe('copper 1x 1-24');
+  });
+
+  it('keep all their slots, those without interface included', () => {
+    expect(bandsOf([port('port2')], {}, [block(1, 4)])[0].blocks[0].slots.map((s) => s.kind)).toEqual([
+      ...['empty', 'port', 'empty', 'empty'],
+    ]);
+  });
+
+  it('apply to each member of a stack, and leave the other modules to their names', () => {
+    const list = [1, 2].flatMap((m) => [...ports(`Gi${m}/0/`, 1, 24), ...ports(`Te${m}/1/`, 1, 4)]);
+    expect(shape(list, {}, [block(1, 12), block(13, 24)])).toEqual(
+      [1, 2].map(() => ['copper 1x 1-12', 'copper 1x 13-24', 'cage 1x 1-4'])
+    );
+    expect(shape(list, {}, [block(1, 8, { module: 1, rows: 2, media: 'cage' })])).toEqual(
+      [1, 2].map(() => ['copper 2x 1-24', 'cage 2x 1-8'])
+    );
+  });
+
+  it('are those of the model of the switch, or of its name', () => {
+    const list = access.map((p) => ({ ...p, model: 'C9200L-24T' }));
+    const ofModel = block(1, 24, { model: 'C9200L-24T', rows: 1 });
+    expect(shape(list, {}, [ofModel])).toEqual([['copper 1x 1-24']]);
+    expect(shape(list, {}, [ofModel, block(1, 24, { device: 'sw', rows: 3 })])).toEqual([['copper 3x 1-24']]);
+    expect(shape(access, {}, [ofModel])).toEqual([['copper 2x 1-24']]);
+  });
+
+  it('leave the ports out of them on the right, with a warning', () => {
+    const { devices, issues } = place(access, {}, [block(1, 20)]);
+    expect(devices[0].bands[0].blocks.map((b) => b.slots.length)).toEqual([20, 4]);
+    expect(issues).toMatchObject([
+      { kind: 'outside-layout', level: 'warning', message: expect.stringMatching(/4 .*Gi1\/0\/21/) },
+    ]);
+  });
+
+  it('give way to the position that the data imposes', () => {
+    const list = [port('Uplink', { imposed: { number: 2 } }), port('port1')];
+    expect(bandsOf(list, {}, [block(1, 2)])[0].blocks[0].slots).toMatchObject([
+      { port: { name: 'port1' } },
+      { port: { name: 'Uplink' } },
+    ]);
+  });
+});
+
+describe('ports numbered by their lanes, as SONiC does', () => {
+  const every = (step: number, count: number, from = 0) =>
+    Array.from({ length: count }, (_, i) => port(`Ethernet${from + i * step}`));
+  const kinds = (list: Port[], layouts: LayoutBlock[]) =>
+    bandsOf(list, {}, layouts)[0].blocks[0].slots.map((s) =>
+      s.kind === 'lanes' ? s.lanes.map((l) => l?.name.replace('Ethernet', '') ?? '-').join(' ') : s.kind
+    );
+
+  it('are one port per step of the table, and the numbers between are its lanes', () => {
+    const list = [...ports('Ethernet', 0, 3), port('Ethernet4'), port('Ethernet8'), port('Ethernet10')];
+    expect(kinds(list, [block(0, 12, { step: 4 })])).toEqual(['0 1 2 3', 'port', '8 10', 'empty']);
+  });
+
+  it('keep the place of a lane that is missing', () => {
+    expect(kinds([port('Ethernet0'), port('Ethernet3')], [block(0, 0, { step: 4 })])).toEqual(['0 - - 3']);
+  });
+
+  it.each([
+    [4, 32],
+    [8, 64],
+  ])('are read without a table when they all go by %i', (step, count) => {
+    const { devices, issues } = place([...every(step, count), port('eth0')]);
+    const [{ slots, rows }] = devices[0].bands[0].blocks;
+    expect([slots.length, rows, slots.filter((s) => s.kind === 'port').length]).toEqual([count, 2, count]);
+    expect(slots[1].number).toBe(step);
+    expect(issues).toEqual([]);
+  });
+
+  it('are told in the list of the data when only a table can place them', () => {
+    // One port of a switch of 32 is broken out: 0, 1, 2, 3, 4, 8...
+    const { issues } = place([...ports('Ethernet', 0, 3), ...every(4, 31, 4)]);
+    expect(issues).toMatchObject([{ kind: 'lane-numbers', level: 'warning' }]);
+    expect(place([...ports('Ethernet', 0, 3), ...every(4, 31, 4)], {}, [block(0, 124, { step: 4 })]).issues).toEqual(
+      []
+    );
+  });
+
+  it('are not seen in a few ports, nor in the uplinks of a switch numbered one by one', () => {
+    expect(shape(every(4, 4))).toEqual([['copper 2x 0-12']]);
+    const { issues } = place([...ports('Ethernet', 0, 47), ...every(4, 8, 48)]);
+    expect(issues).toEqual([]);
   });
 });
 

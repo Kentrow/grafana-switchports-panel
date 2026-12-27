@@ -53,11 +53,32 @@ export interface Port {
   /** ifDescr, when it is not the name. */
   descr?: string;
   mgmtOnly?: boolean;
+  /** Model of the switch, for the layouts table. */
+  model?: string;
   /** Position given by the data: each part replaces the one read from the name. */
   imposed: Partial<Position>;
 }
 
 export type Media = 'copper' | 'cage';
+
+/** A block never has more slots than this: beyond, one wrong number would shrink all the ports. */
+export const MAX_SLOTS = 128;
+
+/** A block of ports that the layouts table imposes on a switch, on a model, or on every switch. */
+export interface LayoutBlock {
+  device?: string;
+  model?: string;
+  /** Module of the ports; the main one when it is not given. */
+  module?: number;
+  first: number;
+  last: number;
+  /** Numbers from a port to the next one: 4 on SONiC, which counts the lanes of a port of 100G. */
+  step: number;
+  rows?: number;
+  /** Way the rows are filled: column by column, or one row after the other. */
+  order: 'column' | 'row';
+  media?: Media;
+}
 
 interface SlotBase {
   number: number;
@@ -115,6 +136,10 @@ export type IssueKind =
   | 'ignored-frame'
   | 'missing-colour'
   | 'other-alerts'
+  | 'invalid-layout'
+  | 'outside-layout'
+  | 'lane-numbers'
+  | 'missing-device'
   | 'unlabelled-series'
   | 'unmatched-series'
   | 'missing-name'
@@ -145,7 +170,8 @@ export type PortLabel = 'number' | 'value' | 'vlan' | 'none';
 export const COLUMN_NAMES = [
   ...['port', 'device', 'status', 'admin_status', 'speed', 'description', 'value', 'vlan'],
   ...['poe_status', 'lag'],
-  ...['type', 'connector', 'mgmt_only', 'expected', 'ifDescr', 'member', 'module', 'number', 'lane'],
+  ...['type', 'connector', 'mgmt_only', 'expected', 'ifDescr', 'model'],
+  ...['member', 'module', 'number', 'lane'],
 ] as const;
 
 /** Field to read for a column of the contract, when it has another name. */
@@ -154,7 +180,7 @@ export type ColumnMapping = Partial<Record<(typeof COLUMN_NAMES)[number], string
 /** Options of the panel. Each one comes with the milestone that needs it: see the specification, section 6. */
 export interface SwitchPortsOptions {
   /** Tables to read, by refId or name; found by their columns when empty. */
-  frames: { ports?: string; alerts?: string };
+  frames: { ports?: string; alerts?: string; layouts?: string };
   /** Status values that mean an active link, compared case-insensitively. */
   upValues: string[];
   /** Status values that mean a fault, such as a port that the switch shut by itself. */

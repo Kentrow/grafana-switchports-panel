@@ -1,0 +1,9 @@
+device,model,module,first,last,rows,order,media,step
+,S5248F,,0,47,2,column,copper,1
+,S5248F,,48,76,2,column,cage,4
+,7050CX3-32S,,0,124,2,column,cage,4
+,DESK-8,,1,8,1,column,copper,1
+sw-desk-01,,,1,8,2,row,copper,1
+,PAIR-24,0,1,16,2,column,copper,1
+,PAIR-24,0,17,24,2,column,cage,1
+,PAIR-24,1,1,4,2,column,cage,1

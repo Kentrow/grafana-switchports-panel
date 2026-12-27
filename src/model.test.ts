@@ -16,7 +16,7 @@ const NODE_EXPORTER: Partial<SwitchPortsOptions> = {
 
 const FIXTURES = [
   ...['quick-start', 'stack', 'chassis', 'breakout', 'zero-based', 'shared-cages', 'restarted-numbers', 'noise'],
-  ...['fastpath', 'unpoller', 'states'],
+  ...['fastpath', 'unpoller', 'states', 'sonic', 'layouts'],
   // Switches of lab/: the system of the vendor on simulated hardware.
   ...['captures/lab-nokia-ixr-d2l', 'captures/lab-nokia-ixr-d3l'],
 ];
@@ -34,7 +34,8 @@ describe('fixtures', () => {
     const leftOut = issues
       .filter((i) => ['virtual', 'hidden', 'duplicate'].includes(i.kind))
       .reduce((n, i) => n + Number(i.message.match(/(\d+) interface/)?.[1]), 0);
-    expect(drawn.length + leftOut).toBe(loadFixture(fixture)[0].length);
+    const rows = loadFixture(fixture).find((frame) => frame.refId === 'ports') ?? loadFixture(fixture)[0];
+    expect(drawn.length + leftOut).toBe(rows.length);
   });
 });
 
@@ -47,6 +48,31 @@ describe('buildModel', () => {
     const { devices } = model('stack', { rows: 1, hidden: ['Te*'], showManagement: false });
     expect(devices[0].management).toEqual([]);
     expect(devices[0].bands.map((b) => b.blocks.map((k) => k.columns))).toEqual([[48], [48], [48]]);
+  });
+});
+
+describe('layouts table', () => {
+  const ports = csvToFrame('device,port,status\nsw-01,1,up\nsw-01,2,down\n', 'A');
+  const layouts = csvToFrame('device,first,last\nsw-01,1,8\n', 'B');
+  const slots = (...args: Parameters<typeof buildModel>) => buildModel(...args).devices[0].bands[0].blocks[0].slots;
+
+  it('gives the blocks of the ports, in any order of the queries', () => {
+    expect(slots([layouts, ports], DEFAULT_OPTIONS)).toHaveLength(8);
+    expect(buildModel([layouts, ports], DEFAULT_OPTIONS).issues).toEqual([]);
+  });
+
+  it('serves the switches known from their series', () => {
+    const one = series('ifOperStatus', { instance: 'sw-01', ifName: '1' }, 1);
+    expect(slots([one, layouts], DEFAULT_OPTIONS)).toHaveLength(8);
+  });
+
+  it('is the one that the options choose, and says when it is not there', () => {
+    const other = { ...layouts, refId: 'C' };
+    const { devices, issues } = buildModel([ports, layouts, other], { ...DEFAULT_OPTIONS, frames: { layouts: 'C' } });
+    expect(devices[0].bands[0].blocks).toHaveLength(1);
+    expect(issues).toEqual([]);
+    const missing = buildModel([ports], { ...DEFAULT_OPTIONS, frames: { layouts: 'C' } });
+    expect(missing.issues).toMatchObject([{ kind: 'missing-frame', message: expect.stringContaining('"C"') }]);
   });
 });
 

@@ -1,5 +1,5 @@
-import { Band, Block, Media, Port, RowsOption } from '../types';
-import { buildBlock, Placed, SlotNotes } from './slots';
+import { Band, Block, LayoutBlock, Media, Port, RowsOption } from '../types';
+import { buildBlock, buildLayoutBlock, isInBlock, Placed, slotCount, SlotNotes } from './slots';
 
 /** Up to this many ports, a module is a small one, on one row. */
 export const SMALL_MODULE = 12;
@@ -15,6 +15,8 @@ interface BandContext {
   /** Number of the first port of the device: 0 when it has a port 0, else 1. */
   origin: number;
   firstLane: number;
+  /** Blocks that the layouts table imposes on the device. */
+  layouts: LayoutBlock[];
   notes: SlotNotes;
 }
 
@@ -107,14 +109,46 @@ function splitMain(items: Placed[], origin: number): MainParts & { cagesFrom?: n
   return { main, cages, apart };
 }
 
+const rowsFor = (rows: RowsOption, count: number) => (rows === 'auto' ? (count > SMALL_MODULE ? 2 : 1) : rows);
+
 const mostlyCages = (items: Placed[]) => items.filter((i) => mediaOf(i.port) === 'cage').length > items.length / 2;
 
-/** Blocks of a band: the main module, its cages, then the small modules on its right. */
-function bandBlocks(main: Placed[], smallModules: Placed[][], context: BandContext): Block[] {
+/** The ports of a module, with the blocks that the table imposes on it. */
+interface Module {
+  items: Placed[];
+  layouts: LayoutBlock[];
+}
+
+/** Blocks that the table imposes on a module, then one of the ports that it leaves out. */
+function imposedBlocks({ items, layouts }: Module, small: boolean, { rows, firstLane, notes }: BandContext): Block[] {
+  const auto = rowsFor(rows, Math.max(...layouts.map(slotCount)));
+  const media = (of: Placed[]): Media => (small || mostlyCages(of) ? 'cage' : 'copper');
+  // The first block that has a number takes its ports: none is drawn twice.
+  const rest = new Set(items);
+  const blocks = layouts.map((layout) => {
+    const inside = [...rest].filter((i) => isInBlock(layout, i.position.number));
+    inside.forEach((i) => rest.delete(i));
+    const input = { items: inside, media: layout.media ?? media(inside), rows: layout.rows ?? auto, firstLane };
+    return buildLayoutBlock(layout, input, notes);
+  });
+  const outside = [...rest];
+  if (outside.length === 0) {
+    return blocks;
+  }
+  notes.outside.push(...outside.map((i) => i.port));
+  const start = Math.min(...numbersOf(outside));
+  return [...blocks, buildBlock({ items: outside, media: media(outside), rows: auto, start, firstLane }, notes)];
+}
+
+/** Blocks of the main module of a band: its ports, then its cages. */
+function mainBlocks(module: Module, context: BandContext): Block[] {
+  if (module.layouts.length > 0) {
+    return imposedBlocks(module, false, context);
+  }
   const { origin, firstLane, notes } = context;
-  const parts = splitMain(main, origin);
+  const parts = splitMain(module.items, origin);
   const span = parts.main.length ? Math.max(...numbersOf(parts.main)) - origin + 1 : 0;
-  const rows = context.rows === 'auto' ? (span > SMALL_MODULE ? 2 : 1) : context.rows;
+  const rows = rowsFor(context.rows, span);
   const build = (items: Placed[], start: number, media: Media) =>
     buildBlock({ items, media, rows, start, firstLane }, notes);
   const firstOf = (items: Placed[]) => Math.min(...numbersOf(items));
@@ -124,7 +158,21 @@ function bandBlocks(main: Placed[], smallModules: Placed[][], context: BandConte
       ? [build(parts.cages, Math.min(firstOf(parts.cages), parts.cagesFrom ?? Infinity), 'cage')]
       : []),
     ...parts.apart.map((items) => build(items, firstOf(items), 'cage')),
-    ...smallModules.map((items) => build(items, origin, 'cage')),
+  ];
+}
+
+/** Blocks of a band: the main module, then the small modules on its right, on as many rows. */
+function bandBlocks(main: Module, smallModules: Module[], context: BandContext): Block[] {
+  const { origin, firstLane, notes } = context;
+  const blocks = mainBlocks(main, context);
+  const rows = Math.max(...blocks.map((block) => block.rows));
+  return [
+    ...blocks,
+    ...smallModules.flatMap((module) =>
+      module.layouts.length > 0
+        ? imposedBlocks(module, true, context)
+        : [buildBlock({ items: module.items, media: 'cage', rows, start: origin, firstLane }, notes)]
+    ),
   ];
 }
 
@@ -133,19 +181,28 @@ function bandBlocks(main: Placed[], smallModules: Placed[][], context: BandConte
  * ports decides, never their state, so that a link that goes down does not move anything.
  */
 export function buildBands(items: Placed[], context: BandContext): Band[] {
+  const { layouts } = context;
+  /** The blocks for a module are those that name it, and those that name none for a main one. */
+  const moduleOf = (module: number | undefined, ports: Placed[], isMain: boolean): Module => ({
+    items: ports,
+    layouts: layouts.filter((l) => (l.module === undefined ? isMain : l.module === module)),
+  });
   return inOrder(groupBy(items, (i) => i.position.member)).flatMap(([member, ofMember]): Band[] => {
     const modules = inOrder(groupBy(ofMember, (i) => i.position.module));
+    const isLarge = (ports: Placed[]) => numbersOf(ports).size > SMALL_MODULE;
     const memberOf = member !== undefined && { member };
-    if (modules.filter(([, ports]) => numbersOf(ports).size > SMALL_MODULE).length > 1) {
+    if (modules.filter(([, ports]) => isLarge(ports)).length > 1) {
       return modules.map(([module, ports]) => ({
         ...memberOf,
         ...(module !== undefined && { module }),
-        blocks: bandBlocks(ports, [], context),
+        blocks: bandBlocks(moduleOf(module, ports, isLarge(ports)), [], context),
       }));
     }
     const largest = Math.max(...modules.map(([, ports]) => numbersOf(ports).size));
     const main = modules.findIndex(([, ports]) => numbersOf(ports).size === largest);
-    const small = modules.filter((_, i) => i !== main).map(([, ports]) => ports);
-    return [{ ...memberOf, blocks: bandBlocks(modules[main][1], small, context) }];
+    const [first, ...small] = [modules[main], ...modules.filter((_, i) => i !== main)].map(([module, ports], i) =>
+      moduleOf(module, ports, i === 0)
+    );
+    return [{ ...memberOf, blocks: bandBlocks(first, small, context) }];
   });
 }

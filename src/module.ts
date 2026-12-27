@@ -25,6 +25,7 @@ const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
   mgmt_only: 'True for the management port.',
   expected: 'True for a port that should be up, see Expected up.',
   ifDescr: 'Second name of the interface, next to ifName.',
+  model: 'Model of the switch, for the layouts table.',
   member: 'Member of the stack, instead of the one in the name.',
   module: 'Module, instead of the one in the name.',
   number: 'Number of the port, instead of the one in the name.',
@@ -96,6 +97,19 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
           placeholder: 'auto',
           options: [],
           getOptions: async ({ data }) => selectable(frameKeys(data)),
+        },
+      })
+      .addSelect({
+        path: 'frames.layouts',
+        name: 'Layouts frame',
+        description: 'Query or name of the table of the layouts. Auto: the tables with the columns first and last.',
+        category: DATA,
+        settings: {
+          allowCustomValue: true,
+          isClearable: true,
+          placeholder: 'auto',
+          options: [],
+          getOptions: async ({ data }) => selectable(frameKeys(data.filter(isTable))),
         },
       })
       .addStringArray({

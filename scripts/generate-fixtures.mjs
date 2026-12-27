@@ -3,7 +3,7 @@
 // - large.csv: 24 switches of 48 copper ports and 4 cages, for the performance budgets.
 // - The others are made-up switches, each for a rule of the placement, with names seen on real ones. The captures of
 //   real devices are apart, in tests/fixtures/captures.
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -377,4 +377,56 @@ writeFrames('alerts', [
   alertSeries('HighTemperature', 'warning', {}),
   alertSeries('HighLoad', 'warning', { ifName: 'Gi1/0/1' }, 'pending'),
   alertSeries('UplinkDown', 'critical', { instance: 'sw-hq-09', ifName: 'Te1/1/1' }),
+]);
+
+// Ports of SONiC, whose numbers count the lanes, from the port_config.ini files of sonic-buildimage: Mellanox SN2700, 32
+// ports of 100G, that the numbers place alone. Then, with a table of their blocks, Dell S5248F, 48 ports of 25G and 8 of
+// 100G, and Arista 7050CX3 in the profile D48C8, whose ports are halves but for 8 of them.
+const step = (count, by, from = 0, speed) =>
+  Array.from({ length: count }, (_, i) => ({ name: `Ethernet${from + i * by}`, speed }));
+const sonic = (...ports) => [management('eth0'), ...ports.flat(), ...virtual('PortChannel1', 'Vlan100', 'Loopback0')];
+writeSwitches('sonic', { 'mellanox-sn2700': sonic(step(32, 4, 0, 100000)) }, 8);
+
+// Switches that the names do not place as their front panel, with the table of their blocks: by model, by name, on the
+// two members of a stack, and with a port that the table forgets.
+mkdirSync(join(FIXTURES, 'layouts'), { recursive: true });
+const MODELS = {
+  'dell-s5248f': 'S5248F',
+  'arista-7050cx3': '7050CX3-32S',
+  'sw-desk-01': 'DESK-8',
+  'sw-pair-01': 'PAIR-24',
+};
+const layoutPorts = {
+  'dell-s5248f': sonic(step(48, 1, 0, 25000), step(8, 4, 48, 100000)),
+  'arista-7050cx3': sonic(
+    step(12, 2, 0, 50000),
+    step(4, 4, 24, 100000),
+    step(24, 2, 40, 50000),
+    step(4, 4, 88, 100000),
+    step(12, 2, 104, 50000)
+  ),
+  // The numbers go along the rows, and the last port is on the back.
+  'sw-desk-01': span('port', 1, 9, 1000),
+  'sw-pair-01': [1, 2].flatMap((m) => [...span(`Gi${m}/0/`, 1, 24, 1000), ...span(`Te${m}/1/`, 1, 2, 10000)]),
+};
+const draw = random(9);
+write('layouts/ports', [
+  'device,model,port,status,speed,type',
+  ...Object.entries(layoutPorts).flatMap(([device, ports]) =>
+    ports.map(({ name, speed = '', type = 6 }) =>
+      [device, MODELS[device], name, draw() < 0.65 ? 1 : 2, speed, type].join(',')
+    )
+  ),
+]);
+write('layouts/layouts', [
+  'device,model,module,first,last,rows,order,media,step',
+  ',S5248F,,0,47,2,column,copper,1',
+  ',S5248F,,48,76,2,column,cage,4',
+  ',7050CX3-32S,,0,124,2,column,cage,4',
+  ',DESK-8,,1,8,1,column,copper,1',
+  'sw-desk-01,,,1,8,2,row,copper,1',
+  ',PAIR-24,0,1,16,2,column,copper,1',
+  ',PAIR-24,0,17,24,2,column,cage,1',
+  // Two cages of the uplink module are not used: SNMP does not list them.
+  ',PAIR-24,1,1,4,2,column,cage,1',
 ]);

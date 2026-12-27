@@ -1,4 +1,4 @@
-import { Block, Media, Port, PortState, Position, Slot } from '../types';
+import { Block, LayoutBlock, MAX_SLOTS, Media, Port, PortState, Position, Slot } from '../types';
 
 /** A port with its position, both from its name and from the data. */
 export interface Placed {
@@ -11,11 +11,10 @@ export interface Placed {
 export interface SlotNotes {
   shared: Port[];
   samePosition: Port[];
+  /** Ports out of the blocks of the layouts table. */
+  outside: Port[];
   sparse: boolean;
 }
-
-/** A block never has more slots than this: beyond, one wrong number would shrink all the ports. */
-export const MAX_SLOTS = 128;
 
 const LANE_COUNTS = [2, 4, 8];
 
@@ -82,10 +81,10 @@ export interface BlockInput {
   start: number;
   /** Number of the first lane of the device: 0 for Junos and Cumulus Linux, 1 for the others. */
   firstLane: number;
+  order?: LayoutBlock['order'];
 }
 
-/** Slots of a block, filled column by column, with an empty one for each missing number. */
-export function buildBlock({ items, media, rows, start, firstLane }: BlockInput, notes: SlotNotes): Block {
+function groupByNumber(items: Placed[]): Map<number, Placed[]> {
   const byNumber = new Map<number, Placed[]>();
   for (const item of items) {
     const same = byNumber.get(item.position.number);
@@ -95,17 +94,73 @@ export function buildBlock({ items, media, rows, start, firstLane }: BlockInput,
       byNumber.set(item.position.number, [item]);
     }
   }
-  let numbers = [...byNumber.keys()].sort((a, b) => a - b);
+  return byNumber;
+}
+
+/** Slots of these numbers, with an empty one for each number without interface. */
+function slotsOf(
+  numbers: number[],
+  items: Placed[],
+  { media, rows, firstLane, order = 'column' }: Omit<BlockInput, 'items' | 'start'>,
+  notes: SlotNotes
+): Block {
+  const byNumber = groupByNumber(items);
+  const columns = Math.ceil(numbers.length / rows);
+  const slots = numbers.map((number, i): Slot => {
+    const place =
+      order === 'row'
+        ? { number, column: i % columns, row: Math.floor(i / columns) }
+        : { number, column: Math.floor(i / rows), row: i % rows };
+    const same = byNumber.get(number);
+    return same ? { ...place, ...slotContent(same, firstLane, notes) } : { ...place, kind: 'empty' };
+  });
+  return { media, rows, columns, slots };
+}
+
+/** Block of the ports, from the first number to the last one. */
+export function buildBlock({ items, start, ...input }: BlockInput, notes: SlotNotes): Block {
+  let numbers = [...new Set(items.map((i) => i.position.number))].sort((a, b) => a - b);
   const span = numbers[numbers.length - 1] - start + 1;
   if (span <= MAX_SLOTS) {
     numbers = Array.from({ length: span }, (_, i) => start + i);
   } else {
     notes.sparse = true;
   }
-  const slots = numbers.map((number, i): Slot => {
-    const place = { number, column: Math.floor(i / rows), row: i % rows };
-    const same = byNumber.get(number);
-    return same ? { ...place, ...slotContent(same, firstLane, notes) } : { ...place, kind: 'empty' };
-  });
-  return { media, rows, columns: Math.ceil(slots.length / rows), slots };
+  return slotsOf(numbers, items, input, notes);
 }
+
+/** Slots of an imposed block: a port takes several numbers when they count its lanes. */
+export const slotCount = ({ first, last, step }: Pick<LayoutBlock, 'first' | 'last' | 'step'>) =>
+  Math.floor((last - first) / step) + 1;
+
+const divisor = (a: number, b: number): number => (b === 0 ? a : divisor(b, a % b));
+
+/**
+ * Block that the layouts table imposes, with all its slots. With a step, the numbers between two ports are the lanes of
+ * the first one: Ethernet0 and Ethernet2 are the halves of a port that has four.
+ */
+export function buildLayoutBlock(
+  { first, last, step, order }: LayoutBlock,
+  { items, firstLane, ...input }: Omit<BlockInput, 'start' | 'order'>,
+  notes: SlotNotes
+): Block {
+  const numbers = Array.from({ length: slotCount({ first, last, step }) }, (_, i) => first + i * step);
+  const offset = ({ position }: Placed) => (position.number - first) % step;
+  const widths = new Map<number, number>();
+  for (const item of items) {
+    const port = item.position.number - offset(item);
+    widths.set(port, divisor(widths.get(port) ?? step, offset(item)));
+  }
+  const onPorts = items.map((item): Placed => {
+    if (step === 1 || item.position.lane !== undefined) {
+      return item;
+    }
+    const number = item.position.number - offset(item);
+    return { ...item, position: { ...item.position, number, lane: firstLane + offset(item) / widths.get(number)! } };
+  });
+  return slotsOf(numbers, onPorts, { ...input, order, firstLane }, notes);
+}
+
+/** Tells whether a number is that of a port of the block, or of one of its lanes. */
+export const isInBlock = ({ first, last, step }: LayoutBlock, number: number) =>
+  number >= first && number < last - ((last - first) % step) + step;

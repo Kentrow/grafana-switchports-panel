@@ -14,6 +14,10 @@ describe('extraFields', () => {
     expect(names(frame, { description: 'serial' }, [])).toEqual(['load', 'lldp_neighbour']);
   });
 
+  it('keep the model of the switch, which nothing else shows', () => {
+    expect(names(csvToFrame('port,model\n1,X\n', 'A'), {}, [])).toEqual(['model']);
+  });
+
   it('are the ones chosen in the options, in their order', () => {
     expect(names(frame, {}, ['serial', 'LOAD', 'nothing', 'ifOperStatus'])).toEqual(['serial', 'load', 'ifOperStatus']);
   });

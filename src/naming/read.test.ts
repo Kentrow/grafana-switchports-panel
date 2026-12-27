@@ -1,5 +1,5 @@
 import { Naming } from '../types';
-import { readNames } from './read';
+import { laneStep, readNames } from './read';
 
 const span = (prefix: string, from: number, to: number, suffix = '') =>
   Array.from({ length: to - from + 1 }, (_, i) => `${prefix}${from + i}${suffix}`);
@@ -125,5 +125,25 @@ describe('readNames', () => {
     expect(new Map([...read([...names].reverse()).positions].sort())).toEqual(
       new Map([...read(names).positions].sort())
     );
+  });
+});
+
+describe('laneStep', () => {
+  const by = (step: number, count: number) => Array.from({ length: count }, (_, i) => i * step);
+
+  it('is the number of lanes that every port takes', () => {
+    expect([laneStep(by(4, 32)), laneStep(by(8, 32).reverse())]).toEqual([4, 8]);
+  });
+
+  it('is not sure when some ports are broken out, or some are missing', () => {
+    // Ports of the profile D48C8 of an Arista 7050CX3: halves, and whole ports.
+    expect(laneStep([...by(2, 12), 24, 28, 32, 36, ...by(2, 24).map((n) => n + 40)])).toBe('unsure');
+    expect(laneStep([1, 2, 3, ...by(4, 32)])).toBe('unsure');
+    expect(laneStep(by(4, 32).filter((n) => n !== 12))).toBe('unsure');
+  });
+
+  it('is nothing for the usual numbers', () => {
+    expect([laneStep(by(1, 48)), laneStep(by(4, 7)), laneStep(by(4, 32).slice(1))]).toEqual(Array(3).fill(undefined));
+    expect(laneStep([...by(1, 48), 48, 52, 56, 60, 64, 68, 72, 76])).toBeUndefined();
   });
 });

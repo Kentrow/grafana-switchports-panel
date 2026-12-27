@@ -149,3 +149,19 @@ export function readNames(names: string[], naming: Naming): NameReading {
   }
   return reading;
 }
+
+/** Ports from which their numbers can show that they count the lanes. */
+const MIN_COUNTED = 8;
+
+/**
+ * Lanes that the numbers of the ports count, as on SONiC: Ethernet0, Ethernet4, Ethernet8. Only sure when every number
+ * is there; most of them going by 4 is a sign that a port is broken out.
+ */
+export function laneStep(numbers: number[]): number | 'unsure' | undefined {
+  const sorted = [...new Set(numbers)].sort((a, b) => a - b);
+  if (sorted.length < MIN_COUNTED || sorted[0] !== 0) {
+    return undefined;
+  }
+  const step = [8, 4].find((n) => sorted.every((number, i) => number === n * i));
+  return step ?? (sorted.filter((n) => n % 4 === 0).length * 2 > sorted.length ? 'unsure' : undefined);
+}

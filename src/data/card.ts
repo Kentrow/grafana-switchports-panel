@@ -8,7 +8,9 @@ export function extraFields(frame: DataFrame, columns: ColumnMapping, chosen: st
   if (chosen.length > 0) {
     return chosen.flatMap((name) => findField(frame, name) ?? []);
   }
-  const known = new Set(COLUMN_NAMES.flatMap((column) => columnFields(frame, column, columns)));
+  // The model only serves the placement: the card is the one place that shows it.
+  const told = COLUMN_NAMES.filter((column) => column !== 'model');
+  const known = new Set(told.flatMap((column) => columnFields(frame, column, columns)));
   return frame.fields.filter((field) => field.type !== FieldType.time && !known.has(field));
 }
 

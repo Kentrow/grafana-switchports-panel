@@ -1,6 +1,7 @@
 import { DataFrame } from '@grafana/data';
 import { AlertOptions, assignAlerts, isAlertsFrame, readAlerts } from './data/alerts';
 import { joinSeries, seriesTable } from './data/join';
+import { isLayoutsFrame, readLayouts } from './data/layouts';
 import { findPortsTable, noPortsIssue, PortsTable, readPorts, ReadOptions } from './data/mapping';
 import { readSeries, SeriesOptions } from './data/series';
 import { otherAlertsIssue } from './layout/issues';
@@ -23,22 +24,25 @@ export interface SwitchModel {
 }
 
 /**
- * Data frames to front panels: reading of the table, of the series and of the alerts, then placement. `end` is that of
+ * Data frames to front panels: reading of the ports, of the alerts and of the layouts, then placement. `end` is that of
  * the time range, in ms. Pure, memoized by the panel.
  */
 export function buildModel(frames: DataFrame[], options: ModelOptions, end?: number): SwitchModel {
   const isAlerts = (frame: DataFrame) => isAlertsFrame(frame, options.frames.alerts);
-  const portFrames = frames.filter((frame) => !isAlerts(frame));
+  const isLayouts = (frame: DataFrame) =>
+    !isAlerts(frame) && isLayoutsFrame(frame, options.columns, options.frames.layouts);
+  const layouts = readLayouts(frames.filter(isLayouts), options.frames.layouts);
+  const portFrames = frames.filter((frame) => !isAlerts(frame) && !isLayouts(frame));
   const found = findPortsTable(portFrames, options);
   const series = readSeries(portFrames, options);
-  const issues = [...found.issues, ...series.issues];
+  const issues = [...found.issues, ...series.issues, ...layouts.issues];
   if (!found.table && series.ports.length === 0) {
     return { devices: [], issues: [noPortsIssue(), ...issues] };
   }
   const joined = found.table ? joinSeries(found.table, series) : { table: seriesTable(series), issues: [] };
   const read = readPorts(joined.table, options);
   const alerts = assignAlerts(read.ports, readAlerts(frames.filter(isAlerts), options, end));
-  const placement = placePorts(alerts.ports, options);
+  const placement = placePorts(alerts.ports, options, layouts.layouts);
   const drawn = new Set(placement.devices.flatMap(portsOf));
   const notDrawn = alerts.ports.filter((port) => port.alerts && !drawn.has(port));
   return {

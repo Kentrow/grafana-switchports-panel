@@ -37,6 +37,9 @@ export const unplacedIssue = (device: string, ports: Port[]) =>
 export const samePositionIssue = (device: string, ports: Port[]) =>
   issueOf('warning', 'same-position', device, ports, 'with the position of another port');
 
+export const outsideIssue = (device: string, ports: Port[]) =>
+  issueOf('warning', 'outside-layout', device, ports, 'out of the blocks of the layouts table, drawn on their right');
+
 const deviceIssue = (kind: IssueKind, device: string, message: string): Issue => ({
   kind,
   level: 'warning',
@@ -53,6 +56,13 @@ export const ambiguousIssue = (device: string) =>
 
 export const sparseIssue = (device: string) =>
   deviceIssue('sparse', device, 'the port numbers are too far apart to draw the missing ones.');
+
+export const laneNumbersIssue = (device: string) =>
+  deviceIssue(
+    'lane-numbers',
+    device,
+    'most ports go by 4 or by 8, as if the numbers counted their lanes. Give their blocks and their step in a layouts table.'
+  );
 
 export const missingColourIssue = (name: string): Issue => ({
   kind: 'missing-colour',

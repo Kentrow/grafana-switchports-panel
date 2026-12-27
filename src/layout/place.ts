@@ -1,12 +1,15 @@
 import { interfaceKind } from '../naming/kind';
-import { MAX_LANES, readNames } from '../naming/read';
+import { blocksOf } from '../data/layouts';
+import { laneStep, MAX_LANES, readNames } from '../naming/read';
 import { tokenize } from '../naming/tokens';
-import { DeviceLayout, Issue, Naming, Port, RowsOption } from '../types';
+import { DeviceLayout, Issue, LayoutBlock, Naming, Port, RowsOption } from '../types';
 import { buildBands } from './bands';
 import {
   ambiguousIssue,
   duplicateIssue,
   hiddenIssue,
+  laneNumbersIssue,
+  outsideIssue,
   samePositionIssue,
   sharedIssue,
   sparseIssue,
@@ -52,7 +55,29 @@ function originOf(placed: Placed[]): number {
 const keyOf = ({ name, imposed: { member, module, number, lane } }: Port) =>
   number === undefined ? name : JSON.stringify([name, member, module, number, lane]);
 
-function placeDevice(device: string, rows: Port[], options: PlaceOptions, isHidden: (name: string) => boolean) {
+/**
+ * Blocks of a device: those of the table, else the one of a switch whose numbers count the lanes, when nothing else can
+ * explain them.
+ */
+function deviceBlocks(placed: Placed[], fromTable: LayoutBlock[]): { layouts: LayoutBlock[]; counted: boolean } {
+  const plain = placed.every(({ position: { member, module, lane } }) => (member ?? module ?? lane) === undefined);
+  if (fromTable.length > 0 || !plain) {
+    return { layouts: fromTable, counted: false };
+  }
+  const numbers = placed.map((p) => p.position.number);
+  const step = laneStep(numbers);
+  return typeof step === 'number'
+    ? { layouts: [{ first: 0, last: Math.max(...numbers), step, order: 'column' }], counted: false }
+    : { layouts: [], counted: step === 'unsure' };
+}
+
+function placeDevice(
+  device: string,
+  rows: Port[],
+  options: PlaceOptions,
+  isHidden: (name: string) => boolean,
+  table: LayoutBlock[]
+) {
   const seen = new Set<string>();
   const duplicates: Port[] = [];
   const hidden: Port[] = [];
@@ -92,11 +117,14 @@ function placeDevice(device: string, rows: Port[], options: PlaceOptions, isHidd
     hidden.push(...management.splice(0));
   }
 
-  const notes: SlotNotes = { shared: [], samePosition: [], sparse: false };
+  const notes: SlotNotes = { shared: [], samePosition: [], outside: [], sparse: false };
+  const model = rows.find((p) => p.model !== undefined)?.model;
+  const { layouts, counted } = deviceBlocks(placed, blocksOf(table, device, model));
   const bands = buildBands(placed, {
     rows: options.rows,
     origin: originOf(placed),
     firstLane: placed.some((p) => p.position.lane === 0) ? 0 : 1,
+    layouts,
     notes,
   });
   const layout: DeviceLayout = { device, management, bands, unplaced };
@@ -105,6 +133,8 @@ function placeDevice(device: string, rows: Port[], options: PlaceOptions, isHidd
     ...unplacedIssue(device, unplaced),
     ...samePositionIssue(device, notes.samePosition),
     ...(reading.ambiguous && placed.some((p) => p.port.imposed.number === undefined) ? [ambiguousIssue(device)] : []),
+    ...outsideIssue(device, notes.outside),
+    ...(counted ? [laneNumbersIssue(device)] : []),
     ...(notes.sparse ? [sparseIssue(device)] : []),
     ...sharedIssue(device, notes.shared),
     ...virtualIssue(device, virtual),
@@ -117,7 +147,7 @@ function placeDevice(device: string, rows: Port[], options: PlaceOptions, isHidd
  * Placement engine: the front panel of each device, in the order of the data. Pure: the same ports and options always
  * give the same layout, and every port is in it or in the issues.
  */
-export function placePorts(ports: Port[], options: PlaceOptions): Placement {
+export function placePorts(ports: Port[], options: PlaceOptions, layouts: LayoutBlock[] = []): Placement {
   const byDevice = new Map<string, Port[]>();
   for (const port of ports) {
     const rows = byDevice.get(port.device);
@@ -128,6 +158,6 @@ export function placePorts(ports: Port[], options: PlaceOptions): Placement {
     }
   }
   const isHidden = nameMatcher(options.hidden);
-  const placed = [...byDevice].map(([device, rows]) => placeDevice(device, rows, options, isHidden));
+  const placed = [...byDevice].map(([device, rows]) => placeDevice(device, rows, options, isHidden, layouts));
   return { devices: placed.map((p) => p.layout), issues: placed.flatMap((p) => p.issues) };
 }
