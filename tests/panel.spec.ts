@@ -144,3 +144,22 @@ test('goes from a switch to a stack with the variable, on the queries of the rec
   await expect(stack.getByTestId('port-Gi1/0/5')).toHaveAttribute('data-state', 'down');
   await expect(stack.getByTestId('port-Gi1/0/20')).toHaveAttribute('data-state', 'disabled');
 });
+
+test('shows the PoE of a switch, on the queries of the recipe', async ({
+  gotoDashboardPage,
+  readProvisionedDashboard,
+  page,
+}) => {
+  const dashboard = await readProvisionedDashboard({ fileName: 'live.json' });
+  await expect(async () => {
+    const queryParams = new URLSearchParams({ 'var-device': 'sw-stack-01', 'var-view': 'power' });
+    const dashboardPage = await gotoDashboardPage({ uid: dashboard.uid, queryParams });
+    const panel = dashboardPage.getPanelByTitle('sw-stack-01').locator;
+    // In dev/exporter, port 1 of each member feeds a device with 3.05 W, port 10 is in fault and port 2 has no device.
+    await expect(panel.getByTestId('port-Gi3/0/1').locator('[data-poe="delivering"]')).toBeVisible({ timeout: 5000 });
+    await expect(panel.getByTestId('port-Gi3/0/10').locator('[data-poe="fault"]')).toBeVisible();
+    await expect(panel.getByTestId('port-Gi3/0/2').locator('[data-poe]')).toHaveCount(0);
+    await panel.getByTestId('port-Gi3/0/1').hover();
+    await expect(page.getByTestId('port-card')).toContainText('3.05 W');
+  }).toPass({ timeout: 60_000 });
+});

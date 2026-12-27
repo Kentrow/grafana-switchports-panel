@@ -1,11 +1,14 @@
-"""Fake SNMP exporter of the dev stack: the IF-MIB metrics of an access switch and of a stack of three members, named
-and labelled as the if_mib module of snmp_exporter does. Some ports, and one uplink, go down now and then."""
+"""Fake SNMP exporter of the dev stack: the IF-MIB and PoE metrics of an access switch and of a stack of three members,
+named and labelled as snmp_exporter does with the modules if_mib and poe of the README. Some ports, and one uplink, go
+down now and then."""
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # Device, members of the stack.
 SWITCHES = [("sw-access-01", 1), ("sw-stack-01", 3)]
 UP, DOWN = 1, 2
+# pethPsePortDetectionStatus.
+SEARCHING, DELIVERING, FAULT = 2, 3, 4
 START = time.time()
 
 
@@ -33,6 +36,13 @@ def state(index, alias, now):
     return UP, UP
 
 
+def poe(number, oper):
+    """PoE state and power in mW of a copper port: one port in three feeds a device, and port 10 is in fault."""
+    if number == 10:
+        return FAULT, 0
+    return (DELIVERING, 2500 + number * 550) if number % 3 == 1 and oper == UP else (SEARCHING, 0)
+
+
 def metrics():
     now = time.time()
     series = {}
@@ -51,6 +61,13 @@ def metrics():
                 ("ifHCOutOctets", "counter", octets // 2),
             ):
                 series.setdefault((metric, kind), []).append(f"{metric}{{{labels}}} {value}")
+            if name.startswith("Gi"):
+                # The PoE tables know the member and the number of a port, not its ifIndex.
+                member, _, number = name[2:].split("/")
+                labels = f'instance="{device}",pethPsePortGroupIndex="{member}",pethPsePortIndex="{number}"'
+                detection, power = poe(int(number), oper)
+                for metric, value in (("pethPsePortDetectionStatus", detection), ("cpeExtPsePortPwrConsumption", power)):
+                    series.setdefault((metric, "gauge"), []).append(f"{metric}{{{labels}}} {value}")
     return "".join(f"# TYPE {m} {k}\n" + "\n".join(lines) + "\n" for (m, k), lines in series.items())
 
 

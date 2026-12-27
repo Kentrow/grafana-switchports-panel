@@ -37,12 +37,12 @@ function queries(fixture) {
   }));
 }
 
-/** Instant queries in Time series format, as in the snmp_exporter recipe. */
+/** Instant queries in Time series format, as in the snmp_exporter recipe, with a legend for the calculations. */
 const instant = (exprs) =>
-  exprs.map((expr, i) => ({
+  exprs.map((query, i) => ({
     datasource: PROMETHEUS,
     refId: String.fromCharCode(65 + i),
-    expr,
+    ...(typeof query === 'string' ? { expr: query } : { expr: query.expr, legendFormat: query.legend }),
     instant: true,
     range: false,
     format: 'time_series',
@@ -269,6 +269,16 @@ write(
   [highlightVariable, customVariable('device', 'Device', LAYOUT_DEVICES, ALL)]
 );
 
+/** PoE metric of the switches of $device, on the ports that its indexes name: member and number, without ifIndex. */
+const poe = (expr) => `label_replace(
+  label_join(${expr},
+    "place", "/0/", "pethPsePortGroupIndex", "pethPsePortIndex"),
+  "ifName", "Gi$1", "place", "(.+)")`;
+const LOAD_QUERY = `(
+  rate(ifHCInOctets{instance=~"$device"}[5m]) > rate(ifHCOutOctets{instance=~"$device"}[5m])
+  or rate(ifHCOutOctets{instance=~"$device"}[5m])
+) * 8 / (ifHighSpeed{instance=~"$device"} * 1e6 > 0)`;
+
 write(
   'live.json',
   'switch-ports-live',
@@ -286,7 +296,17 @@ write(
           'ifHighSpeed{instance=~"$device"}',
           'ifConnectorPresent{instance=~"$device"}',
           'ALERTS{instance=~"$device", alertstate="firing"}',
+          { expr: LOAD_QUERY, legend: 'load' },
+          poe('pethPsePortDetectionStatus{instance=~"$device"}'),
+          { expr: poe('cpeExtPsePortPwrConsumption{instance=~"$device"} / 1000 > 0'), legend: 'power' },
         ]),
+        options: { valueFields: ['$view'] },
+        fieldConfig: {
+          overrides: [
+            override('load', LOAD),
+            override('power', { unit: 'watt', color: { mode: 'continuous-BlYlRd' } }),
+          ],
+        },
       }
     ),
   ],
@@ -313,6 +333,7 @@ write(
       options: [],
       ...ALL,
     },
+    customVariable('view', 'View', ['load', 'power', 'speed']),
   ]
 );
 
