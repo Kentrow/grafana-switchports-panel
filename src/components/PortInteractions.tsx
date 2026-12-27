@@ -1,8 +1,9 @@
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2, LinkModel } from '@grafana/data';
 import { ContextMenu, linkModelToContextMenuItems, MenuItem, useStyles2 } from '@grafana/ui';
 import { cardPosition } from '../layout/geometry';
+import { lagPeers } from '../layout/highlight';
 import { DrawnPort } from '../layout/ports';
 import { Port } from '../types';
 import { followLink, hasLinks, LinkContext, portLinks } from './links';
@@ -62,8 +63,18 @@ export function PortInteractions({ ports, looks, links, tooltip, width, height, 
   // Before the browser paints the card of another port.
   useLayoutEffect(placeCard);
 
+  // The other ports of the aggregate, marked in the drawing itself: it is not rendered again.
+  const peersOf = useMemo(() => lagPeers([...ports.values()]), [ports]);
+  useLayoutEffect(() => {
+    const peers = (hover === null ? [] : peersOf(hover)).flatMap(
+      (row) => panelRef.current?.querySelector(`[data-row="${row}"]`) ?? []
+    );
+    peers.forEach((peer) => peer.setAttribute('data-peer', ''));
+    return () => peers.forEach((peer) => peer.removeAttribute('data-peer'));
+  }, [hover, peersOf]);
+
   const onMouseMove = (event: React.MouseEvent) => {
-    const row = tooltip && !menu ? rowAt(event.target) : null;
+    const row = menu ? null : rowAt(event.target);
     if (row !== null && panelRef.current) {
       const box = panelRef.current.getBoundingClientRect();
       pointer.current = { x: event.clientX - box.left, y: event.clientY - box.top };
@@ -90,14 +101,14 @@ export function PortInteractions({ ports, looks, links, tooltip, width, height, 
   return (
     <div ref={panelRef} className={styles.panel}>
       <div
-        className={cx(styles.scroll, hasLinks(context.table, links.defaults) && styles.clickable)}
+        className={cx(styles.scroll, styles.marks, hasLinks(context.table, links.defaults) && styles.clickable)}
         onMouseMove={onMouseMove}
         onMouseLeave={() => setHover(null)}
         onClick={onClick}
       >
         {children}
       </div>
-      {drawn && (
+      {tooltip && drawn && (
         <div
           ref={cardRef}
           className={styles.card}
@@ -123,6 +134,15 @@ export function PortInteractions({ ports, looks, links, tooltip, width, height, 
 const getStyles = (theme: GrafanaTheme2) => ({
   panel: css({ position: 'relative', flex: 1, minHeight: 0 }),
   scroll: css({ width: '100%', height: '100%', overflow: 'auto' }),
+  marks: css({
+    '[data-peer] > rect:first-of-type': {
+      // Over the colour of the value, which is on the element.
+      stroke: `${theme.colors.primary.main} !important`,
+      strokeWidth: 3,
+      strokeDasharray: 'none',
+    },
+    'span[data-peer]': { outline: `2px solid ${theme.colors.primary.main}` },
+  }),
   clickable: css({ '[data-row]': { cursor: 'pointer' } }),
   card: css({
     position: 'absolute',

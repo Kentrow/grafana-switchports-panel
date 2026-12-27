@@ -213,6 +213,8 @@ export interface SwitchPortsOptions {
   showSummary: boolean;
   /** Ports by state and key of the colours, below the switches. */
   showLegend: boolean;
+  /** Dashboard variable whose ports are highlighted, the others fading. */
+  highlightVariable: string;
   /** Card of a port on hover. */
   tooltip: boolean;
   /** Extra columns of the card, in this order; all of them when empty. Labels of the series are accepted. */
@@ -239,6 +241,7 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   labelTemplate: '',
   showSummary: true,
   showLegend: true,
+  highlightVariable: '$port',
   tooltip: true,
   cardColumns: [],
   expectedUp: 'none',

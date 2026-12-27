@@ -114,6 +114,9 @@ export function columnReader(frame: DataFrame, column: Column, columns: ColumnMa
   return (row) => fields.find((field) => toText(field.values[row]) !== undefined)?.values[row];
 }
 
+/** 0 is no aggregate: IEEE8023-LAG-MIB gives it to the ports that are in none. */
+const aggregate = (raw: unknown) => (toNumber(raw) === 0 ? undefined : toText(raw));
+
 const POSITION_PARTS = ['member', 'module', 'number', 'lane'] as const;
 
 /**
@@ -185,7 +188,7 @@ export function readPorts(
       description: facts.description,
       vlan: toText(vlan(row)),
       poe: poeState(poe(row)),
-      lag: toText(lag(row)),
+      lag: aggregate(lag(row)),
       model: toText(model(row)),
       descr: named ? undefined : toText(descr(row)),
       imposed,

@@ -184,4 +184,10 @@ describe('findPortsTable', () => {
   it('does not take a labelled series for a table', () => {
     expect(find([series('port', { instance: 'sw-01', ifName: '1' }, 1)]).table).toBeUndefined();
   });
+
+  it('reads 0 as no aggregate: IEEE8023-LAG-MIB gives it to the ports that are in none', () => {
+    const table = csvToFrame('port,lag\n1,0\n2,1001\n3,Po1\n', 'A');
+    const { table: ports } = findPortsTable([table], { frames: {}, columns: {} });
+    expect(readPorts(ports!, DEFAULT_OPTIONS).ports.map((p) => p.lag)).toEqual([undefined, '1001', 'Po1']);
+  });
 });

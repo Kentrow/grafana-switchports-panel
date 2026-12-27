@@ -15,6 +15,15 @@ export interface Box {
   height: number;
 }
 
+/** While some ports are highlighted, the others are dimmed. */
+export type Emphasis = 'highlight' | 'dim';
+
+export const emphasisOf = (port: Port, highlighted: Set<number> | undefined): Emphasis | undefined =>
+  highlighted && (highlighted.has(port.row) ? 'highlight' : 'dim');
+
+/** Opacity of a dimmed port: it leaves the place and the state readable. */
+export const DIMMED = 0.3;
+
 interface PortShapeProps {
   port: Port;
   shared?: Port[];
@@ -25,6 +34,7 @@ interface PortShapeProps {
   look?: PortLook;
   /** Tooltip of the browser, when there is no card. */
   titled: boolean;
+  emphasis?: Emphasis;
   styles: PortStyles;
 }
 
@@ -96,11 +106,22 @@ const Bolt = ({ poe, box, color, styles }: { poe: PoeState; box: Box; color?: st
   );
 };
 
+/** Around the port and not over its outline, which tells the state. */
+const Ring = ({ box: { x, y, width, height }, styles }: { box: Box; styles: PortStyles }) => (
+  <rect
+    data-mark="highlight"
+    {...{ x: x - 1, y: y - 1, width: width + 2, height: height + 2 }}
+    rx={2}
+    className={styles.ring}
+  />
+);
+
 /** Number on a filled port, or over the bar of a disabled one. */
 const numberStyle = (state: PortState, styles: PortStyles) =>
   state === 'up' || state === 'fault' || state === 'disabled' ? styles[`${state}Number`] : undefined;
 
-export const PortShape = ({ port, shared, box, label, cage, look = {}, titled, styles }: PortShapeProps) => {
+export const PortShape = (props: PortShapeProps) => {
+  const { port, shared, box, label, cage, look = {}, titled, emphasis, styles } = props;
   const alerts = placeAlerts(port, shared);
   const title = portTitle(port, shared);
   const fontSize = labelFontSize(label, box.width);
@@ -112,6 +133,8 @@ export const PortShape = ({ port, shared, box, label, cage, look = {}, titled, s
       data-port={port.name}
       data-row={port.row}
       data-state={port.state}
+      data-emphasis={emphasis}
+      opacity={emphasis === 'dim' ? DIMMED : undefined}
     >
       {titled && <title>{title}</title>}
       <rect
@@ -138,6 +161,7 @@ export const PortShape = ({ port, shared, box, label, cage, look = {}, titled, s
           {label}
         </text>
       )}
+      {emphasis === 'highlight' && <Ring box={box} styles={styles} />}
       {alerts.length > 0 && <AlertBadge alerts={alerts} box={box} styles={styles} />}
     </g>
   );
@@ -168,6 +192,7 @@ export const getPortStyles = (theme: GrafanaTheme2) => ({
   boltFault: css({ fill: theme.colors.error.main }),
   boltStrike: css({ stroke: theme.colors.error.main }),
   corner: css({ fill: theme.colors.error.contrastText, pointerEvents: 'none' }),
+  ring: css({ fill: 'none', stroke: theme.colors.primary.main, strokeWidth: 2, pointerEvents: 'none' }),
   number: css({
     fill: theme.colors.text.primary,
     textAnchor: 'middle',

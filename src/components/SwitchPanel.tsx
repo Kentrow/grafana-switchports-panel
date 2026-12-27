@@ -5,32 +5,36 @@ import { PanelDataErrorView } from '@grafana/runtime';
 import { useStyles2, useTheme2 } from '@grafana/ui';
 import { dataEnd } from '../data/alerts';
 import { missingColourIssue } from '../layout/issues';
-import { bandGeometry, bandLabels, portSize } from '../layout/geometry';
+import { drawnBands, portSize } from '../layout/geometry';
+import { highlightedRows } from '../layout/highlight';
 import { drawnPorts, portsOf } from '../layout/ports';
 import { stateCounts } from '../layout/summary';
 import { buildModel } from '../model';
-import { Band, DEFAULT_OPTIONS, DeviceLayout, SwitchPortsOptions } from '../types';
-import { BAND_PADDING, bandRows, Faceplate } from './Faceplate';
+import { DEFAULT_OPTIONS, SwitchPortsOptions } from '../types';
+import { BAND_PADDING, Faceplate } from './Faceplate';
+import { ClearHighlight } from './ClearHighlight';
 import { DeviceTitle } from './DeviceTitle';
 import { IssueIndicator } from './IssueIndicator';
 import { Legend } from './Legend';
 import { labelNames, portLabel } from './portLabel';
 import { PortInteractions } from './PortInteractions';
 import { PortLook, portLooks } from './portLook';
+import { DIMMED, Emphasis, emphasisOf } from './PortShape';
 import { portTitle } from './states';
-import { resolveList } from './variables';
+import { resolveList, variableValues } from './variables';
 
 /** Width kept for the label of the bands, and for a vertical scrollbar. */
 const LABEL_WIDTH = 32;
 const SCROLLBAR = 16;
 
-/** Bands of a device. The management ports need one, even alone. */
-const bandsOf = ({ bands, management }: DeviceLayout): Band[] =>
-  bands.length === 0 && management.length > 0 ? [{ blocks: [] }] : bands;
-
 /** Colour of the value of a port without place, with the band of a port without link. */
 const chipColour = ({ fill, text, band }: PortLook = {}): React.CSSProperties =>
   fill ? { background: fill, color: text } : band ? { boxShadow: `inset 0 -3px ${band}` } : {};
+
+const chipStyle = (look: PortLook | undefined, emphasis: Emphasis | undefined): React.CSSProperties => ({
+  ...chipColour(look),
+  opacity: emphasis === 'dim' ? DIMMED : undefined,
+});
 
 /** Draws the front panel of each switch. */
 export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
@@ -57,6 +61,11 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
     () => new Map(model.devices.flatMap(drawnPorts).map((drawnPort) => [drawnPort.port.row, drawnPort])),
     [model.devices]
   );
+  const highlightKey = variableValues(options.highlightVariable, replaceVariables).join('\n');
+  const highlighted = useMemo(
+    () => highlightedRows([...ports.values()], highlightKey ? highlightKey.split('\n') : []),
+    [ports, highlightKey]
+  );
   const labelOf = useMemo(
     () => portLabel(options, model.table?.frame, fieldConfig.defaults),
     [options, model.table, fieldConfig.defaults]
@@ -64,22 +73,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   const counts = useMemo(() => stateCounts(model.devices), [model.devices]);
   const issues = useMemo(() => [...missing.map(missingColourIssue), ...model.issues], [missing, model.issues]);
   const drawn = useMemo(
-    () =>
-      model.devices.map((layout) => {
-        const bands = bandsOf(layout);
-        const labels = bandLabels(bands);
-        // Kept on every band, so that the ports of the members stay one above the other.
-        const managementColumns = bands.length > 0 ? Math.ceil(layout.management.length / bandRows(bands[0])) : 0;
-        return {
-          layout,
-          bands: bands.map((band, i) => ({
-            band,
-            management: i === 0 ? layout.management : [],
-            label: labels[i],
-            geometry: bandGeometry(band, options.portsPerGroup, managementColumns),
-          })),
-        };
-      }),
+    () => model.devices.map((device) => ({ device, bands: drawnBands(device, options.portsPerGroup) })),
     [model.devices, options.portsPerGroup]
   );
 
@@ -104,6 +98,14 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   return (
     <div className={styles.panel} style={{ width, height }} data-testid="switch-ports">
       <IssueIndicator issues={issues} />
+      {highlighted && (
+        <div className={styles.bar}>
+          <ClearHighlight
+            variable={options.highlightVariable}
+            names={[...highlighted].map((row) => ports.get(row)?.port.name ?? '')}
+          />
+        </div>
+      )}
       <PortInteractions
         ports={ports}
         looks={looks}
@@ -116,40 +118,44 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
         width={width}
         height={height}
       >
-        {drawn.map(({ layout, bands }) => (
-          <section key={layout.device} className={styles.device} data-testid={`device-${layout.device}`}>
-            <DeviceTitle device={layout} showSummary={options.showSummary} />
-            {bands.map(({ band, management, label, geometry }, i) => (
+        {drawn.map(({ device, bands }) => (
+          <section key={device.device} className={styles.device} data-testid={`device-${device.device}`}>
+            <DeviceTitle device={device} showSummary={options.showSummary} />
+            {bands.map((band, i) => (
               <div key={i} className={styles.band}>
-                {label && (
+                {band.label && (
                   <span className={styles.bandLabel} data-testid="band-label">
-                    {label}
+                    {band.label}
                   </span>
                 )}
                 <Faceplate
-                  band={band}
-                  geometry={geometry}
+                  drawn={band}
                   size={size}
-                  management={management}
                   looks={looks}
                   titled={!options.tooltip}
+                  highlighted={highlighted}
                   labelOf={labelOf}
-                  label={[layout.device, label].filter(Boolean).join(' ') || 'Switch'}
+                  label={[device.device, band.label].filter(Boolean).join(' ') || 'Switch'}
                 />
               </div>
             ))}
-            {layout.unplaced.length > 0 && (
+            {device.unplaced.length > 0 && (
               <div className={styles.unplaced} data-testid="unplaced">
                 <span className={styles.unplacedTitle}>Unplaced</span>
-                {layout.unplaced.map((port) => (
+                {device.unplaced.map((port) => (
                   <span
                     key={port.name}
-                    className={cx(styles.chip, styles[port.state])}
+                    className={cx(
+                      styles.chip,
+                      styles[port.state],
+                      emphasisOf(port, highlighted) === 'highlight' && styles.highlighted
+                    )}
                     role="img"
                     aria-label={portTitle(port)}
                     title={options.tooltip ? undefined : portTitle(port)}
                     data-row={port.row}
-                    style={chipColour(looks.get(port))}
+                    data-emphasis={emphasisOf(port, highlighted)}
+                    style={chipStyle(looks.get(port), emphasisOf(port, highlighted))}
                     data-testid={`port-${port.name}`}
                     data-port={port.name}
                     data-state={port.state}
@@ -170,6 +176,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
 const getStyles = (theme: GrafanaTheme2) => ({
   panel: css({ position: 'relative', display: 'flex', flexDirection: 'column' }),
   message: css({ color: theme.colors.text.secondary, padding: theme.spacing(1) }),
+  bar: css({ marginBottom: theme.spacing(0.5) }),
   device: css({ marginBottom: theme.spacing(2) }),
   band: css({ display: 'flex', alignItems: 'center', marginBottom: theme.spacing(0.5) }),
   bandLabel: css({
@@ -187,6 +194,7 @@ const getStyles = (theme: GrafanaTheme2) => ({
     borderRadius: theme.shape.radius.default,
     fontSize: theme.typography.pxToRem(12),
   }),
+  highlighted: css({ outline: `2px solid ${theme.colors.primary.main}` }),
   // The states of the ports without place, with the signs of the drawing.
   up: css({
     background: theme.colors.success.main,

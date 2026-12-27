@@ -2,29 +2,26 @@ import React, { memo } from 'react';
 import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2 } from '@grafana/ui';
-import { BandGeometry } from '../layout/geometry';
-import { Band, Block, Port, Slot } from '../types';
+import { DrawnBand, laneGrid } from '../layout/geometry';
+import { Block, Port, Slot } from '../types';
 import { LabelOf } from './portLabel';
 import { PortLook } from './portLook';
-import { Box, getPortStyles, PortShape, PortStyles } from './PortShape';
+import { Box, emphasisOf, getPortStyles, PortShape, PortStyles } from './PortShape';
 
 /** Space around the ports of a band, in pixels. */
 export const BAND_PADDING = 6;
 /** Space between two ports, in pixels. */
 const GAP = 2;
 
-/** Boxes of the lanes in their cage: side by side up to two, else on two rows. */
+/** Boxes of the lanes in their cage. */
 function laneBoxes(count: number, { x, y, width, height }: Box): Box[] {
-  const rows = count > 2 ? 2 : 1;
-  const columns = Math.ceil(count / rows);
+  const { columns, rows, at } = laneGrid(count);
   const w = (width - (columns - 1) * GAP) / columns;
   const h = (height - (rows - 1) * GAP) / rows;
-  return Array.from({ length: count }, (_, i) => ({
-    x: x + (i % columns) * (w + GAP),
-    y: y + Math.floor(i / columns) * (h + GAP),
-    width: w,
-    height: h,
-  }));
+  return Array.from({ length: count }, (_, i) => {
+    const [column, row] = at(i);
+    return { x: x + column * (w + GAP), y: y + row * (h + GAP), width: w, height: h };
+  });
 }
 
 interface SlotShapeProps {
@@ -33,18 +30,20 @@ interface SlotShapeProps {
   cage: boolean;
   looks: Map<Port, PortLook>;
   titled: boolean;
+  highlighted?: Set<number>;
   labelOf: LabelOf;
   styles: PortStyles;
   emptyStyle: string;
 }
 
-const SlotShape = ({ slot, box, cage, looks, titled, labelOf, styles, emptyStyle }: SlotShapeProps) => {
+const SlotShape = (props: SlotShapeProps) => {
+  const { slot, box, cage, looks, titled, highlighted, labelOf, styles, emptyStyle } = props;
   if (slot.kind === 'empty') {
     return <rect {...box} rx={cage ? 0 : 3} className={emptyStyle} data-empty={slot.number} />;
   }
   if (slot.kind === 'port') {
     const { port, shared, number } = slot;
-    const shape = { port, shared, box, cage, titled, styles };
+    const shape = { port, shared, box, cage, titled, emphasis: emphasisOf(port, highlighted), styles };
     const look = looks.get(port);
     return <PortShape {...shape} label={labelOf(port, String(number), look)} look={look} />;
   }
@@ -57,6 +56,7 @@ const SlotShape = ({ slot, box, cage, looks, titled, labelOf, styles, emptyStyle
             key={i}
             {...{ port, shared: slot.shared, box: boxes[i], titled, styles }}
             cage
+            emphasis={emphasisOf(port, highlighted)}
             // The number is that of the whole cage.
             label={labelOf(port, '', looks.get(port))}
             look={looks.get(port)}
@@ -70,37 +70,31 @@ const SlotShape = ({ slot, box, cage, looks, titled, labelOf, styles, emptyStyle
 };
 
 interface FaceplateProps {
-  band: Band;
-  geometry: BandGeometry;
+  drawn: DrawnBand;
   /** Side of a port, in pixels. */
   size: number;
-  /** Drawn on the left. */
-  management: Port[];
   looks: Map<Port, PortLook>;
   /** Tooltip of the browser on each port. */
   titled: boolean;
+  /** Rows of the highlighted ports, when there are some. */
+  highlighted?: Set<number>;
   labelOf: LabelOf;
   /** Read by the screen readers. */
   label: string;
 }
 
-/** Rows of a band: those of its highest block. */
-export const bandRows = (band: Band) => Math.max(1, ...band.blocks.map((b) => b.rows));
-
 /** One band of a switch: the management ports, the main block and the cages. It places nothing itself. */
 export const Faceplate = memo(function Faceplate({
-  band,
-  geometry,
+  drawn: { band, geometry, management, rows },
   size,
-  management,
   looks,
   titled,
+  highlighted,
   labelOf,
   label,
 }: FaceplateProps) {
   const styles = useStyles2(getStyles);
   const portStyles = useStyles2(getPortStyles);
-  const rows = bandRows(band);
   const width = geometry.width * size + 2 * BAND_PADDING;
   const height = rows * size + 2 * BAND_PADDING;
   const box = (x: number, row: number): Box => ({
@@ -119,6 +113,7 @@ export const Faceplate = memo(function Faceplate({
         cage={block.media === 'cage'}
         looks={looks}
         titled={titled}
+        highlighted={highlighted}
         labelOf={labelOf}
         styles={portStyles}
         emptyStyle={styles.empty}
@@ -145,6 +140,7 @@ export const Faceplate = memo(function Faceplate({
           cage={false}
           look={looks.get(port)}
           titled={titled}
+          emphasis={emphasisOf(port, highlighted)}
           styles={portStyles}
         />
       ))}

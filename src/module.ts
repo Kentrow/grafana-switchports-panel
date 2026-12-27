@@ -298,6 +298,14 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
         category: DISPLAY,
         defaultValue: DEFAULT_OPTIONS.showLegend,
       })
+      .addTextInput({
+        path: 'highlightVariable',
+        name: 'Highlight variable',
+        description:
+          'Dashboard variable that names ports, written with its $ so that the panel follows its changes: these ports get a thick border and the others fade. A value is a name, or switch:port, and * stands for any characters. Nothing happens if the dashboard has no such variable.',
+        category: INTERACTIONS,
+        defaultValue: DEFAULT_OPTIONS.highlightVariable,
+      })
       .addBooleanSwitch({
         path: 'tooltip',
         name: 'Tooltip',

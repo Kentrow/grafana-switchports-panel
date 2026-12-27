@@ -1,4 +1,4 @@
-import { Band } from '../types';
+import { Band, DeviceLayout, Port } from '../types';
 
 // Positions of the drawing, in ports: a port is a square of side 1.
 
@@ -34,6 +34,65 @@ export function bandGeometry(band: Band, portsPerGroup: number, managementColumn
     return { x, columnX };
   });
   return { blocks, width };
+}
+
+/** A band with what the drawing puts around its blocks. */
+export interface DrawnBand {
+  band: Band;
+  /** Drawn on the left: only the first band of a switch has some. */
+  management: Port[];
+  /** Tells the bands of a switch apart; empty for a single one. */
+  label: string;
+  geometry: BandGeometry;
+  /** Those of the highest block. */
+  rows: number;
+}
+
+/** Bands of a switch, as they are drawn. The management ports need one, even alone. */
+export function drawnBands({ bands: own, management }: DeviceLayout, portsPerGroup: number): DrawnBand[] {
+  const bands = own.length === 0 && management.length > 0 ? [{ blocks: [] }] : own;
+  const labels = bandLabels(bands);
+  const rowsOf = (band: Band) => Math.max(1, ...band.blocks.map((b) => b.rows));
+  // Kept on every band, so that the ports of the members stay one above the other.
+  const managementColumns = bands.length > 0 ? Math.ceil(management.length / rowsOf(bands[0])) : 0;
+  return bands.map((band, i) => ({
+    band,
+    management: i === 0 ? management : [],
+    label: labels[i],
+    geometry: bandGeometry(band, portsPerGroup, managementColumns),
+    rows: rowsOf(band),
+  }));
+}
+
+/** Column and row of a lane in its cage: side by side up to two, else on two rows. */
+export function laneGrid(count: number): { columns: number; rows: number; at: (i: number) => [number, number] } {
+  const rows = count > 2 ? 2 : 1;
+  const columns = Math.ceil(count / rows);
+  return { columns, rows, at: (i) => [i % columns, Math.floor(i / columns)] };
+}
+
+/** Place of each port of a band, in ports, from its top left corner. */
+export function boxesOf({ band, management, geometry, rows }: DrawnBand) {
+  const boxes = management.map((port, i) => ({ port, x: Math.floor(i / rows), y: i % rows, width: 1, height: 1 }));
+  band.blocks.forEach((block, i) => {
+    const { x: blockX, columnX } = geometry.blocks[i];
+    for (const slot of block.slots) {
+      const [x, y] = [blockX + columnX(slot.column), slot.row];
+      if (slot.kind === 'port') {
+        boxes.push({ port: slot.port, x, y, width: 1, height: 1 });
+      } else if (slot.kind === 'lanes') {
+        const grid = laneGrid(slot.lanes.length);
+        const [width, height] = [1 / grid.columns, 1 / grid.rows];
+        slot.lanes.forEach((port, lane) => {
+          const [column, row] = grid.at(lane);
+          if (port) {
+            boxes.push({ port, x: x + column * width, y: y + row * height, width, height });
+          }
+        });
+      }
+    }
+  });
+  return boxes;
 }
 
 /** Side of a port: the one of the options, else the one that makes the widest band fill the width, within the limits. */

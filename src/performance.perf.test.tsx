@@ -80,6 +80,19 @@ describe.each([
     expect(time).toBeLessThan(100);
   });
 
+  it('changes the highlight in less than 60 ms', () => {
+    const { rerender } = render(<SwitchPanel {...panelProps(frames, {}, { port: ['Gi1/0/1'] })} />);
+    let n = 1;
+    // The same data and options, as when only the variable changes.
+    const props = panelProps(frames);
+    const time = best(() => {
+      const { replaceVariables } = panelProps([], {}, { port: [`Gi1/0/${(n++ % 48) + 1}`] });
+      rerender(<SwitchPanel {...props} replaceVariables={replaceVariables} />);
+    });
+    expect(document.querySelectorAll('[data-emphasis="highlight"]')).toHaveLength(24);
+    expect(time).toBeLessThan(60);
+  });
+
   it('shows the card of the next port in less than 2 ms', () => {
     render(<SwitchPanel {...panelProps(frames)} />);
     const ports = [...document.querySelectorAll('[data-port] > rect')].slice(0, 100);

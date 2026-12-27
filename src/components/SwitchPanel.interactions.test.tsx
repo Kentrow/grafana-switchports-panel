@@ -120,3 +120,54 @@ describe('data links', () => {
     expect(push).not.toHaveBeenCalled();
   });
 });
+
+describe('highlight', () => {
+  const emphasis = (name: string) => screen.getByTestId(`port-${name}`).getAttribute('data-emphasis');
+  const highlight = (fixture: string, ports: string[], options: Partial<SwitchPortsOptions> = {}) =>
+    render(<SwitchPanel {...panelProps(loadFixture(fixture), options, { port: ports })} />);
+
+  it('marks the ports of the variable, and fades the others', () => {
+    highlight('views', ['Gi1/0/3', 'Te1/1/*']);
+    expect(['Gi1/0/3', 'Te1/1/1', 'Gi1/0/4'].map(emphasis)).toEqual(['highlight', 'highlight', 'dim']);
+    const marked = [...document.querySelectorAll('[data-mark="highlight"]')].map((m) => m.closest('[data-port]'));
+    expect(marked).toHaveLength(5);
+  });
+
+  it('leaves the panel as it is without the variable, or when it has none of the ports', () => {
+    const { unmount } = highlight('views', ['Gi9/0/9']);
+    expect([emphasis('Gi1/0/3'), screen.queryByTestId('clear-highlight')]).toEqual([null, null]);
+    unmount();
+    highlight('views', ['Gi1/0/3'], { highlightVariable: '$other' });
+    expect(emphasis('Gi1/0/3')).toBeNull();
+  });
+
+  it('reaches the lanes, the management port and the ports without place', () => {
+    highlight('breakout', ['nx-os:Ethernet1/49/2']);
+    expect(['Ethernet1/49/2', 'Ethernet1/49/1', 'mgmt0'].map(emphasis)).toEqual(['highlight', 'dim', 'dim']);
+    highlight('states', ['Uplink*']);
+    expect(emphasis('Uplink to core')).toBe('highlight');
+  });
+
+  it('is cleared by its button, which names the port', () => {
+    const partial = jest.spyOn(locationService, 'partial').mockImplementation(() => {});
+    highlight('views', ['Gi1/0/3']);
+    const button = screen.getByTestId('clear-highlight');
+    expect(button).toHaveTextContent('Gi1/0/3');
+    fireEvent.click(button);
+    expect(partial).toHaveBeenCalledWith({ 'var-port': '' }, true);
+  });
+});
+
+describe('aggregates', () => {
+  const peers = () => [...document.querySelectorAll('[data-peer]')].map((p) => p.getAttribute('data-port'));
+
+  it('marks the other members of the aggregate under the pointer, without drawing the switch again', () => {
+    draw(loadFixture('views'), { tooltip: false });
+    const renders = jest.mocked(Faceplate).mock.calls.length;
+    hover('Te1/1/1');
+    expect(peers()).toEqual(['Te1/1/2']);
+    hover('Gi1/0/1');
+    expect(peers()).toEqual([]);
+    expect(jest.mocked(Faceplate).mock.calls.length).toBe(renders);
+  });
+});
