@@ -1,5 +1,6 @@
 import { DataFrame, FieldColorModeId, FieldConfigProperty, PanelPlugin, SelectableValue } from '@grafana/data';
 import { SwitchPanel } from './components/SwitchPanel';
+import { FIXED_PORT_SIZE } from './layout/geometry';
 import { buildModel } from './model';
 import { COLUMN_NAMES, ColumnMapping, DEFAULT_OPTIONS, SwitchPortsOptions } from './types';
 
@@ -229,6 +230,20 @@ export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
         description: 'Draws the management port apart, on the left.',
         category: LAYOUT,
         defaultValue: DEFAULT_OPTIONS.showManagement,
+      })
+      .addStringArray({
+        path: 'devices',
+        name: 'Devices',
+        description: 'Switches to draw, in this order. Variables and * are accepted. Empty: all.',
+        category: DISPLAY,
+        defaultValue: DEFAULT_OPTIONS.devices,
+      })
+      .addNumberInput({
+        path: 'portSize',
+        name: 'Port size',
+        description: 'Side of a port, in pixels. Empty: the ports fill the width of the panel.',
+        category: DISPLAY,
+        settings: { min: FIXED_PORT_SIZE.min, max: FIXED_PORT_SIZE.max, integer: true, placeholder: 'auto' },
       })
       .addSelect({
         path: 'expectedUp',

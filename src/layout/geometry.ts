@@ -8,6 +8,8 @@ const BLOCK_GAP = 1;
 /** Side of a port, in pixels: its number stays readable, and a small switch does not fill a wide panel. */
 export const MIN_PORT_SIZE = 16;
 export const MAX_PORT_SIZE = 32;
+/** Limits of the size that the options fix. */
+export const FIXED_PORT_SIZE = { min: 12, max: 64 };
 
 export interface BlockGeometry {
   /** Left side of the block in its band. */
@@ -34,8 +36,11 @@ export function bandGeometry(band: Band, portsPerGroup: number, managementColumn
   return { blocks, width };
 }
 
-/** Side of a port that makes the widest band fill the width, within the limits. */
-export function portSize(width: number, bandWidths: number[]): number {
+/** Side of a port: the one of the options, else the one that makes the widest band fill the width, within the limits. */
+export function portSize(width: number, bandWidths: number[], fixed?: number): number {
+  if (fixed) {
+    return Math.min(FIXED_PORT_SIZE.max, Math.max(FIXED_PORT_SIZE.min, fixed));
+  }
   const widest = Math.max(1, ...bandWidths);
   return Math.min(MAX_PORT_SIZE, Math.max(MIN_PORT_SIZE, Math.floor(width / widest)));
 }

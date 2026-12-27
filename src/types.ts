@@ -202,6 +202,10 @@ export interface SwitchPortsOptions {
   hidden: string[];
   /** Management port apart, on the left. */
   showManagement: boolean;
+  /** Switches to draw, in this order; all of them when empty. */
+  devices: string[];
+  /** Side of a port, in pixels; it fills the width of the panel without it. */
+  portSize?: number;
   label: PortLabel;
   /** Replaces the label when it is not empty: {column} placeholders, such as {number} {vlan}. */
   labelTemplate: string;
@@ -230,6 +234,7 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   portsPerGroup: 12,
   hidden: [],
   showManagement: true,
+  devices: [],
   label: 'number',
   labelTemplate: '',
   showSummary: true,

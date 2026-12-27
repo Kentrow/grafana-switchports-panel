@@ -2,14 +2,31 @@ import { DataFrame } from '@grafana/data';
 import { AlertOptions, assignAlerts, isAlertsFrame, readAlerts } from './data/alerts';
 import { joinSeries, seriesTable } from './data/join';
 import { isLayoutsFrame, readLayouts } from './data/layouts';
+import { chooseNames } from './data/match';
 import { findPortsTable, noPortsIssue, PortsTable, readPorts, ReadOptions } from './data/mapping';
 import { readSeries, SeriesOptions } from './data/series';
-import { otherAlertsIssue } from './layout/issues';
+import { missingDevicesIssue, otherAlertsIssue } from './layout/issues';
 import { placePorts, PlaceOptions } from './layout/place';
 import { portsOf } from './layout/ports';
-import { Alert, DeviceLayout, Issue } from './types';
+import { Alert, DeviceLayout, Issue, Port } from './types';
 
-export type ModelOptions = AlertOptions & ReadOptions & SeriesOptions & PlaceOptions;
+export interface DeviceOptions {
+  /** Switches to draw, in this order, * allowed; all of them, in the order of the data, when empty. */
+  devices: string[];
+}
+
+export type ModelOptions = AlertOptions & DeviceOptions & ReadOptions & SeriesOptions & PlaceOptions;
+
+/** The ports of the switches of the option, in its order. */
+function chooseDevices(ports: Port[], devices: string[]): { ports: Port[]; issues: Issue[] } {
+  if (devices.length === 0) {
+    return { ports, issues: [] };
+  }
+  const byDevice = new Map<string, Port[]>(ports.map((port) => [port.device, []]));
+  ports.forEach((port) => byDevice.get(port.device)?.push(port));
+  const { chosen, missing } = chooseNames(devices, [...byDevice.keys()]);
+  return { ports: chosen.flatMap((name) => byDevice.get(name) ?? []), issues: missingDevicesIssue(missing) };
+}
 
 export interface SwitchDevice extends DeviceLayout {
   /** Alerts of the switch itself, and of its interfaces that are not drawn. */
@@ -42,9 +59,11 @@ export function buildModel(frames: DataFrame[], options: ModelOptions, end?: num
   const joined = found.table ? joinSeries(found.table, series) : { table: seriesTable(series), issues: [] };
   const read = readPorts(joined.table, options);
   const alerts = assignAlerts(read.ports, readAlerts(frames.filter(isAlerts), options, end));
-  const placement = placePorts(alerts.ports, options, layouts.layouts);
+  // After the alerts: those of a switch left out are not those of a switch that the data do not know.
+  const chosen = chooseDevices(alerts.ports, options.devices);
+  const placement = placePorts(chosen.ports, options, layouts.layouts);
   const drawn = new Set(placement.devices.flatMap(portsOf));
-  const notDrawn = alerts.ports.filter((port) => port.alerts && !drawn.has(port));
+  const notDrawn = chosen.ports.filter((port) => port.alerts && !drawn.has(port));
   return {
     devices: placement.devices.map((layout) => ({
       ...layout,
@@ -56,7 +75,7 @@ export function buildModel(frames: DataFrame[], options: ModelOptions, end?: num
       ],
     })),
     issues: [
-      ...[...issues, ...joined.issues, ...read.issues, ...placement.issues],
+      ...[...issues, ...joined.issues, ...read.issues, ...chosen.issues, ...placement.issues],
       ...otherAlertsIssue(alerts.others.map((alert) => alert.device ?? '')),
     ],
     table: joined.table,

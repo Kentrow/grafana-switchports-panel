@@ -1,5 +1,6 @@
 import { interfaceKind } from '../naming/kind';
 import { blocksOf } from '../data/layouts';
+import { nameMatcher } from '../data/match';
 import { laneStep, MAX_LANES, readNames } from '../naming/read';
 import { tokenize } from '../naming/tokens';
 import { DeviceLayout, Issue, LayoutBlock, Naming, Port, RowsOption } from '../types';
@@ -30,17 +31,6 @@ export interface PlaceOptions {
 export interface Placement {
   devices: DeviceLayout[];
   issues: Issue[];
-}
-
-/** Matcher of the names of a list, where * stands for anything. */
-function nameMatcher(patterns: string[]): (name: string) => boolean {
-  const filled = patterns.map((p) => p.trim()).filter(Boolean);
-  if (filled.length === 0) {
-    return () => false;
-  }
-  const escaped = filled.map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'));
-  const pattern = new RegExp(`^(?:${escaped.join('|')})$`, 'i');
-  return (name) => pattern.test(name);
 }
 
 /** Number of the first port: 0 when the most frequent prefix has a port 0, else 1. */

@@ -195,6 +195,20 @@ describe('SwitchPanel', () => {
     expect(portNames()).toHaveLength(12);
   });
 
+  it('draws the switches that a variable chooses, with ports of the size of the options', () => {
+    draw('breakout', { devices: ['$device'], portSize: 40 }, { device: ['junos', 'eos'] });
+    expect(screen.getAllByTestId(/^device-(?!alerts)/).map((d) => d.dataset.testid)).toEqual([
+      'device-junos',
+      'device-eos',
+    ]);
+    expect(screen.getByTestId('port-Ethernet1').querySelector('rect')).toHaveAttribute('width', '38');
+  });
+
+  it('says that the data have none of the switches of the options', () => {
+    draw('quick-start', { devices: ['sw-none'] });
+    expect(screen.getByTestId('switch-empty')).toHaveTextContent('No ports for 1 switch of the options (sw-none).');
+  });
+
   it('explains what is expected when the data has no port column', () => {
     render(<SwitchPanel {...panelProps([csvToFrame('rack\nR1\n', 'A')])} />);
     expect(screen.getByTestId('switch-empty')).toHaveTextContent('No table with a port column');

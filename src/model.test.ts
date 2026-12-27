@@ -51,6 +51,35 @@ describe('buildModel', () => {
   });
 });
 
+describe('devices to draw', () => {
+  const ports = csvToFrame('device,port,status\nsw-b1,1,up\nsw-a2,1,up\nsw-a1,1,up\ncore,1,up\n', 'A');
+  const drawn = (devices: string[]) => {
+    const result = buildModel([ports], { ...DEFAULT_OPTIONS, devices });
+    return [result.devices.map((d) => d.device), result.issues.map((i) => [i.kind, i.message])];
+  };
+
+  it('are all of them, in the order of the data', () => {
+    expect(drawn([])).toEqual([['sw-b1', 'sw-a2', 'sw-a1', 'core'], []]);
+  });
+
+  it('are those of the option, in its order, each once', () => {
+    expect(drawn(['core', 'sw-a*', 'sw-*'])).toEqual([['core', 'sw-a2', 'sw-a1', 'sw-b1'], []]);
+  });
+
+  it('are told when the data do not have them', () => {
+    expect(drawn(['core', 'sw-z', 'x*'])).toEqual([
+      ['core'],
+      [['missing-device', 'No ports for 2 switches of the options (sw-z, x*).']],
+    ]);
+  });
+
+  it('leave out the others with their alerts', () => {
+    const alerts = csvToFrame('alertname,device,port\nDown,sw-a1,1\nDown,elsewhere,1\n', 'B');
+    const { issues } = buildModel([ports, alerts], { ...DEFAULT_OPTIONS, devices: ['core'] });
+    expect(issues).toMatchObject([{ kind: 'other-alerts', message: expect.stringMatching(/^1 alert .*elsewhere/) }]);
+  });
+});
+
 describe('layouts table', () => {
   const ports = csvToFrame('device,port,status\nsw-01,1,up\nsw-01,2,down\n', 'A');
   const layouts = csvToFrame('device,first,last\nsw-01,1,8\n', 'B');

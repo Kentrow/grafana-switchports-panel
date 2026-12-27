@@ -70,6 +70,18 @@ export const missingColourIssue = (name: string): Issue => ({
   message: `No column "${name}" to colour the ports.`,
 });
 
+export function missingDevicesIssue(names: string[]): Issue[] {
+  return names.length === 0
+    ? []
+    : [
+        {
+          kind: 'missing-device',
+          level: 'warning',
+          message: `No ports for ${names.length} ${names.length === 1 ? 'switch' : 'switches'} of the options (${listed(names)}).`,
+        },
+      ];
+}
+
 export function otherAlertsIssue(devices: string[]): Issue[] {
   if (devices.length === 0) {
     return [];

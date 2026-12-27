@@ -31,6 +31,10 @@ describe('portSize', () => {
     expect(portSize(200, [60])).toBe(MIN_PORT_SIZE);
     expect(portSize(2000, [4])).toBe(MAX_PORT_SIZE);
   });
+
+  it('is that of the options when they give one, whatever the width', () => {
+    expect([portSize(200, [60], 40), portSize(200, [60], 1), portSize(200, [60], 1000)]).toEqual([40, 12, 64]);
+  });
 });
 
 describe('bandLabels', () => {

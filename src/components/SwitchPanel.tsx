@@ -42,10 +42,12 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   const end = dataEnd(data);
   // Resolved from variables on each render, and compared as a string, so that the looks are only computed on a change.
   const colourKey = resolveList(options.valueFields, replaceVariables).join('\n');
+  const devicesKey = resolveList(options.devices, replaceVariables).join('\n');
   const model = useMemo(() => {
     const extraLabels = [...options.cardColumns, ...labelNames(options), ...colourKey.split('\n')];
-    return buildModel(data.series, { ...options, extraLabels }, end);
-  }, [data.series, options, colourKey, end]);
+    const devices = devicesKey ? devicesKey.split('\n') : [];
+    return buildModel(data.series, { ...options, devices, extraLabels }, end);
+  }, [data.series, options, colourKey, devicesKey, end]);
   const { looks, keys, missing } = useMemo(() => {
     const valueFields = colourKey ? colourKey.split('\n') : [];
     const ports = model.devices.flatMap(portsOf);
@@ -84,7 +86,8 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   if (data.series.every((frame) => frame.length === 0)) {
     return <PanelDataErrorView panelId={id} fieldConfig={fieldConfig} data={data} />;
   }
-  if (!model.table) {
+  // No table of ports, or none of the switches that the options choose.
+  if (!model.table || model.devices.length === 0) {
     return (
       <div className={styles.message} data-testid="switch-empty">
         {model.issues.map((issue) => issue.message).join(' ')}
@@ -95,7 +98,8 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   const labelled = drawn.some(({ bands }) => bands.some((b) => b.label));
   const size = portSize(
     width - SCROLLBAR - 2 * BAND_PADDING - (labelled ? LABEL_WIDTH : 0),
-    drawn.flatMap(({ bands }) => bands.map((b) => b.geometry.width))
+    drawn.flatMap(({ bands }) => bands.map((b) => b.geometry.width)),
+    options.portSize
   );
   return (
     <div className={styles.panel} style={{ width, height }} data-testid="switch-ports">
