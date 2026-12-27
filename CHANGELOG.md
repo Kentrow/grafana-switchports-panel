@@ -38,3 +38,6 @@
 - Options Devices, for the switches to draw and their order, and Port size.
 - The card of a port is no longer cut in a low panel.
 - PoE recipe for snmp_exporter: the state of the ports, and the power that Cisco gives.
+- NetBox recipe, with an example dashboard to import: the ports, their type and their VLAN from NetBox, their state from
+  Prometheus, and the members of a stack drawn as one switch.
+- The card no longer repeats the name of a port as its full name.

@@ -1,13 +1,15 @@
 // Writes the provisioned dashboards from tests/fixtures, so that they never drift from the fixtures of the unit tests.
 // Each CSV file becomes a TestData "CSV content" query whose refId is the file name, each JSON file raw frames. Run with `npm run dashboards`;
-// the CI fails when the committed dashboards differ from what this script writes.
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+// the CI fails when the committed dashboards differ from what this script writes. Also writes examples/dashboards, to
+// import, whose data sources are chosen at the import.
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FIXTURES = join(ROOT, 'tests', 'fixtures');
 const DASHBOARDS = join(ROOT, 'provisioning', 'dashboards');
+const EXAMPLES = join(ROOT, 'examples', 'dashboards');
 const TESTDATA = { type: 'grafana-testdata-datasource', uid: 'trlxrdZVk' };
 const PROMETHEUS = { type: 'prometheus', uid: 'prometheus' };
 const PANEL_TYPE = 'kentrow-switchports-panel';
@@ -351,3 +353,208 @@ write('lab.json', 'switch-ports-lab', 'Switch ports lab', [
     }
   ),
 ]);
+
+/** Data sources that Grafana asks for when it imports the example. */
+const INPUTS = [
+  [
+    'DS_NETBOX',
+    'NetBox',
+    'yesoreyeram-infinity-datasource',
+    'Infinity',
+    '4.1.0',
+    'with the URL and the API token of NetBox',
+  ],
+  ['DS_PROMETHEUS', 'Prometheus', 'prometheus', 'Prometheus', '1.0.0', 'with the IF-MIB metrics of snmp_exporter'],
+];
+const NETBOX = { type: 'yesoreyeram-infinity-datasource', uid: '${DS_NETBOX}' };
+const EXAMPLE_PROMETHEUS = { type: 'prometheus', uid: '${DS_PROMETHEUS}' };
+
+/** GraphQL query to NetBox through Infinity; the columns are [selector, name, type]. */
+const netbox = (refId, query, root_selector, columns) => ({
+  refId,
+  type: 'graphql',
+  source: 'url',
+  format: 'table',
+  parser: 'backend',
+  url: '/graphql/',
+  url_options: { method: 'POST', body_type: 'graphql', body_graphql_query: query },
+  root_selector,
+  columns: columns.map(([selector, text, type = 'string']) => ({ selector, text, type })),
+});
+
+/** Rows of a list of NetBox with one more field, the switch: the name of its stack, else its own. */
+const withSwitch = (list, device) =>
+  `$map(data.${list}, function($i) { $merge([$i, { "switch": $i${device}.virtual_chassis ? ` +
+  `$i${device}.virtual_chassis.name : $i${device}.name }]) })`;
+
+const PORTS_QUERY = `query {
+  interface_list(
+    filters: {
+      device: { name: { regex: "^(\${device:pipe})$" } }
+      OR: { device: { virtual_chassis: { name: { regex: "^(\${device:pipe})$" } } } }
+    }
+  ) {
+    id
+    name
+    type
+    enabled
+    mgmt_only
+    label
+    description
+    lag {
+      name
+    }
+    untagged_vlan {
+      vid
+    }
+    device {
+      name
+      device_type {
+        model
+      }
+      virtual_chassis {
+        name
+      }
+    }
+  }
+}`;
+
+/** A variable whose names and values come from NetBox. */
+const netboxVariable = (name, label, query, root, [text, value]) => ({
+  type: 'query',
+  name,
+  label,
+  datasource: NETBOX,
+  query: {
+    queryType: 'infinity',
+    refId: 'variable',
+    infinityQuery: netbox('variable', query, root, [
+      [text, '__text'],
+      [value, '__value'],
+    ]),
+  },
+  refresh: 1,
+  sort: 5,
+  current: {},
+  options: [],
+});
+
+const example = {
+  __inputs: INPUTS.map(([name, label, pluginId, pluginName, , description]) => ({
+    name,
+    label,
+    description: `${pluginName} data source ${description}`,
+    type: 'datasource',
+    pluginId,
+    pluginName,
+  })),
+  __elements: {},
+  __requires: [
+    { type: 'grafana', id: 'grafana', name: 'Grafana', version: '12.4.0' },
+    { type: 'panel', id: PANEL_TYPE, name: 'Switch ports', version: '' },
+    { type: 'panel', id: 'text', name: 'Text', version: '' },
+    ...INPUTS.map(([, , id, name, version]) => ({ type: 'datasource', id, name, version })),
+  ],
+  id: null,
+  uid: 'switch-ports-netbox-prometheus',
+  title: 'Switch ports from NetBox and Prometheus',
+  tags: ['switch-ports'],
+  schemaVersion: 41,
+  time: { from: 'now-1h', to: 'now' },
+  refresh: '1m',
+  templating: {
+    list: [
+      netboxVariable('site', 'Site', 'query { site_list { name slug } }', 'data.site_list', ['name', 'slug']),
+      netboxVariable('role', 'Role', 'query { device_role_list { name slug } }', 'data.device_role_list', [
+        'name',
+        'slug',
+      ]),
+      netboxVariable(
+        'device',
+        'Switch',
+        `query {
+  device_list(filters: { site: { slug: { exact: "$site" } }, role: { slug: { exact: "$role" } } }) {
+    name
+    virtual_chassis {
+      name
+    }
+  }
+}`,
+        withSwitch('device_list', ''),
+        ['switch', 'switch']
+      ),
+      highlightVariable,
+      customVariable('view', 'View', ['load', 'speed', 'vlan']),
+      { type: 'constant', name: 'netbox_url', query: 'https://netbox.example.com', hide: 2, options: [] },
+    ],
+  },
+  panels: [
+    {
+      id: 1,
+      type: 'text',
+      title: '',
+      gridPos: { x: 0, y: 0, w: 24, h: 3 },
+      options: {
+        mode: 'markdown',
+        content:
+          'The **ports** come from the GraphQL API of NetBox, through Infinity: set the URL of NetBox in the Infinity ' +
+          'data source, with an `Authorization` header holding the API token. Their **state**, their speed and their ' +
+          'load come from the IF-MIB metrics of snmp_exporter, whose `instance` label must be the name of the switch in ' +
+          'NetBox. Set the `netbox_url` variable in the settings for the links. See the [NetBox recipe]' +
+          '(https://github.com/Kentrow/grafana-switchports-panel/blob/main/src/README.md#netbox).',
+      },
+    },
+    panel(
+      2,
+      '$device',
+      { x: 0, y: 3, w: 24, h: 14 },
+      {
+        datasource: { type: 'datasource', uid: '-- Mixed --' },
+        targets: [
+          {
+            datasource: NETBOX,
+            ...netbox('netbox', PORTS_QUERY, withSwitch('interface_list', '.device'), [
+              ['id', 'id'],
+              ['switch', 'device'],
+              ['name', 'port'],
+              ['type', 'type'],
+              ['enabled', 'enabled', 'boolean'],
+              ['mgmt_only', 'mgmt_only', 'boolean'],
+              ['label', 'label'],
+              ['description', 'description'],
+              ['lag.name', 'lag'],
+              ['untagged_vlan.vid', 'vlan'],
+              ['device.device_type.model', 'model'],
+            ]),
+          },
+          ...instant([
+            'ifOperStatus{instance=~"$device"}',
+            'ifHighSpeed{instance=~"$device"}',
+            { expr: LOAD_QUERY, legend: 'load' },
+            'ALERTS{instance=~"$device", alertstate="firing"}',
+          ]).map((target) => ({ ...target, datasource: EXAMPLE_PROMETHEUS })),
+        ],
+        options: { valueFields: ['$view'], cardColumns: ['label'] },
+        fieldConfig: {
+          defaults: {
+            links: [
+              {
+                title: 'Port in NetBox',
+                url: '${netbox_url}/dcim/interfaces/${__data.fields.id}/',
+                targetBlank: true,
+              },
+              {
+                title: 'Switch in NetBox',
+                url: '${netbox_url}/dcim/devices/?q=${__data.fields.device}',
+                targetBlank: true,
+              },
+            ],
+          },
+          overrides: [override('load', LOAD)],
+        },
+      }
+    ),
+  ],
+};
+mkdirSync(EXAMPLES, { recursive: true });
+writeFileSync(join(EXAMPLES, 'switch-ports-netbox-prometheus.json'), `${JSON.stringify(example, null, 2)}\n`);

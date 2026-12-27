@@ -1,0 +1,456 @@
+{
+  "__inputs": [
+    {
+      "name": "DS_NETBOX",
+      "label": "NetBox",
+      "description": "Infinity data source with the URL and the API token of NetBox",
+      "type": "datasource",
+      "pluginId": "yesoreyeram-infinity-datasource",
+      "pluginName": "Infinity"
+    },
+    {
+      "name": "DS_PROMETHEUS",
+      "label": "Prometheus",
+      "description": "Prometheus data source with the IF-MIB metrics of snmp_exporter",
+      "type": "datasource",
+      "pluginId": "prometheus",
+      "pluginName": "Prometheus"
+    }
+  ],
+  "__elements": {},
+  "__requires": [
+    {
+      "type": "grafana",
+      "id": "grafana",
+      "name": "Grafana",
+      "version": "12.4.0"
+    },
+    {
+      "type": "panel",
+      "id": "kentrow-switchports-panel",
+      "name": "Switch ports",
+      "version": ""
+    },
+    {
+      "type": "panel",
+      "id": "text",
+      "name": "Text",
+      "version": ""
+    },
+    {
+      "type": "datasource",
+      "id": "yesoreyeram-infinity-datasource",
+      "name": "Infinity",
+      "version": "4.1.0"
+    },
+    {
+      "type": "datasource",
+      "id": "prometheus",
+      "name": "Prometheus",
+      "version": "1.0.0"
+    }
+  ],
+  "id": null,
+  "uid": "switch-ports-netbox-prometheus",
+  "title": "Switch ports from NetBox and Prometheus",
+  "tags": [
+    "switch-ports"
+  ],
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "templating": {
+    "list": [
+      {
+        "type": "query",
+        "name": "site",
+        "label": "Site",
+        "datasource": {
+          "type": "yesoreyeram-infinity-datasource",
+          "uid": "${DS_NETBOX}"
+        },
+        "query": {
+          "queryType": "infinity",
+          "refId": "variable",
+          "infinityQuery": {
+            "refId": "variable",
+            "type": "graphql",
+            "source": "url",
+            "format": "table",
+            "parser": "backend",
+            "url": "/graphql/",
+            "url_options": {
+              "method": "POST",
+              "body_type": "graphql",
+              "body_graphql_query": "query { site_list { name slug } }"
+            },
+            "root_selector": "data.site_list",
+            "columns": [
+              {
+                "selector": "name",
+                "text": "__text",
+                "type": "string"
+              },
+              {
+                "selector": "slug",
+                "text": "__value",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "refresh": 1,
+        "sort": 5,
+        "current": {},
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "role",
+        "label": "Role",
+        "datasource": {
+          "type": "yesoreyeram-infinity-datasource",
+          "uid": "${DS_NETBOX}"
+        },
+        "query": {
+          "queryType": "infinity",
+          "refId": "variable",
+          "infinityQuery": {
+            "refId": "variable",
+            "type": "graphql",
+            "source": "url",
+            "format": "table",
+            "parser": "backend",
+            "url": "/graphql/",
+            "url_options": {
+              "method": "POST",
+              "body_type": "graphql",
+              "body_graphql_query": "query { device_role_list { name slug } }"
+            },
+            "root_selector": "data.device_role_list",
+            "columns": [
+              {
+                "selector": "name",
+                "text": "__text",
+                "type": "string"
+              },
+              {
+                "selector": "slug",
+                "text": "__value",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "refresh": 1,
+        "sort": 5,
+        "current": {},
+        "options": []
+      },
+      {
+        "type": "query",
+        "name": "device",
+        "label": "Switch",
+        "datasource": {
+          "type": "yesoreyeram-infinity-datasource",
+          "uid": "${DS_NETBOX}"
+        },
+        "query": {
+          "queryType": "infinity",
+          "refId": "variable",
+          "infinityQuery": {
+            "refId": "variable",
+            "type": "graphql",
+            "source": "url",
+            "format": "table",
+            "parser": "backend",
+            "url": "/graphql/",
+            "url_options": {
+              "method": "POST",
+              "body_type": "graphql",
+              "body_graphql_query": "query {\n  device_list(filters: { site: { slug: { exact: \"$site\" } }, role: { slug: { exact: \"$role\" } } }) {\n    name\n    virtual_chassis {\n      name\n    }\n  }\n}"
+            },
+            "root_selector": "$map(data.device_list, function($i) { $merge([$i, { \"switch\": $i.virtual_chassis ? $i.virtual_chassis.name : $i.name }]) })",
+            "columns": [
+              {
+                "selector": "switch",
+                "text": "__text",
+                "type": "string"
+              },
+              {
+                "selector": "switch",
+                "text": "__value",
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "refresh": 1,
+        "sort": 5,
+        "current": {},
+        "options": []
+      },
+      {
+        "type": "textbox",
+        "name": "port",
+        "label": "Port",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": []
+      },
+      {
+        "type": "custom",
+        "name": "view",
+        "label": "View",
+        "query": "load,speed,vlan",
+        "current": {
+          "text": "load",
+          "value": "load"
+        },
+        "options": [
+          {
+            "text": "load",
+            "value": "load",
+            "selected": true
+          },
+          {
+            "text": "speed",
+            "value": "speed",
+            "selected": false
+          },
+          {
+            "text": "vlan",
+            "value": "vlan",
+            "selected": false
+          }
+        ]
+      },
+      {
+        "type": "constant",
+        "name": "netbox_url",
+        "query": "https://netbox.example.com",
+        "hide": 2,
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 3
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "The **ports** come from the GraphQL API of NetBox, through Infinity: set the URL of NetBox in the Infinity data source, with an `Authorization` header holding the API token. Their **state**, their speed and their load come from the IF-MIB metrics of snmp_exporter, whose `instance` label must be the name of the switch in NetBox. Set the `netbox_url` variable in the settings for the links. See the [NetBox recipe](https://github.com/Kentrow/grafana-switchports-panel/blob/main/src/README.md#netbox)."
+      }
+    },
+    {
+      "id": 2,
+      "type": "kentrow-switchports-panel",
+      "title": "$device",
+      "datasource": {
+        "type": "datasource",
+        "uid": "-- Mixed --"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 3,
+        "w": 24,
+        "h": 14
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "yesoreyeram-infinity-datasource",
+            "uid": "${DS_NETBOX}"
+          },
+          "refId": "netbox",
+          "type": "graphql",
+          "source": "url",
+          "format": "table",
+          "parser": "backend",
+          "url": "/graphql/",
+          "url_options": {
+            "method": "POST",
+            "body_type": "graphql",
+            "body_graphql_query": "query {\n  interface_list(\n    filters: {\n      device: { name: { regex: \"^(${device:pipe})$\" } }\n      OR: { device: { virtual_chassis: { name: { regex: \"^(${device:pipe})$\" } } } }\n    }\n  ) {\n    id\n    name\n    type\n    enabled\n    mgmt_only\n    label\n    description\n    lag {\n      name\n    }\n    untagged_vlan {\n      vid\n    }\n    device {\n      name\n      device_type {\n        model\n      }\n      virtual_chassis {\n        name\n      }\n    }\n  }\n}"
+          },
+          "root_selector": "$map(data.interface_list, function($i) { $merge([$i, { \"switch\": $i.device.virtual_chassis ? $i.device.virtual_chassis.name : $i.device.name }]) })",
+          "columns": [
+            {
+              "selector": "id",
+              "text": "id",
+              "type": "string"
+            },
+            {
+              "selector": "switch",
+              "text": "device",
+              "type": "string"
+            },
+            {
+              "selector": "name",
+              "text": "port",
+              "type": "string"
+            },
+            {
+              "selector": "type",
+              "text": "type",
+              "type": "string"
+            },
+            {
+              "selector": "enabled",
+              "text": "enabled",
+              "type": "boolean"
+            },
+            {
+              "selector": "mgmt_only",
+              "text": "mgmt_only",
+              "type": "boolean"
+            },
+            {
+              "selector": "label",
+              "text": "label",
+              "type": "string"
+            },
+            {
+              "selector": "description",
+              "text": "description",
+              "type": "string"
+            },
+            {
+              "selector": "lag.name",
+              "text": "lag",
+              "type": "string"
+            },
+            {
+              "selector": "untagged_vlan.vid",
+              "text": "vlan",
+              "type": "string"
+            },
+            {
+              "selector": "device.device_type.model",
+              "text": "model",
+              "type": "string"
+            }
+          ]
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "refId": "A",
+          "expr": "ifOperStatus{instance=~\"$device\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "refId": "B",
+          "expr": "ifHighSpeed{instance=~\"$device\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "refId": "C",
+          "expr": "(\n  rate(ifHCInOctets{instance=~\"$device\"}[5m]) > rate(ifHCOutOctets{instance=~\"$device\"}[5m])\n  or rate(ifHCOutOctets{instance=~\"$device\"}[5m])\n) * 8 / (ifHighSpeed{instance=~\"$device\"} * 1e6 > 0)",
+          "legendFormat": "load",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${DS_PROMETHEUS}"
+          },
+          "refId": "D",
+          "expr": "ALERTS{instance=~\"$device\", alertstate=\"firing\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "valueFields": [
+          "$view"
+        ],
+        "cardColumns": [
+          "label"
+        ]
+      },
+      "transformations": [],
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "Port in NetBox",
+              "url": "${netbox_url}/dcim/interfaces/${__data.fields.id}/",
+              "targetBlank": true
+            },
+            {
+              "title": "Switch in NetBox",
+              "url": "${netbox_url}/dcim/devices/?q=${__data.fields.device}",
+              "targetBlank": true
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "load"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.8
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

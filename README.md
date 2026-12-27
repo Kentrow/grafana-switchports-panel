@@ -28,6 +28,11 @@ Then open <http://localhost:3000> (anonymous access, no login) and the dashboard
 comes from TestData and from the Prometheus and exporter containers of `docker-compose.yaml`: no account, no external
 service.
 
+## Example dashboards
+
+[examples/dashboards](examples/dashboards) holds a dashboard to import into your own Grafana: the ports of NetBox with the
+state that Prometheus gives.
+
 ## Feedback and contributing
 
 Bugs and ideas are welcome in the [issues](https://github.com/Kentrow/grafana-switchports-panel/issues). To work on

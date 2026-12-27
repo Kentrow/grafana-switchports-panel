@@ -142,6 +142,84 @@ Next to a table, such as an inventory, the labelled series add their columns to 
 or its `ifDescr`, so that `GigabitEthernet1/0/1` in the inventory meets `Gi1/0/1` in the series. The values of the table
 come first, and the ports that only the series have are drawn too.
 
+### NetBox
+
+NetBox gives the ports, and the monitoring their state, in the same panel with the **Mixed** data source. The
+[Infinity](https://grafana.com/grafana/plugins/yesoreyeram-infinity-datasource/) data source reads NetBox: set its URL,
+with an `Authorization` header holding the API token, kept as a secure header, `Bearer nbt_<key>.<token>` since NetBox 4.5
+and `Token <token>` before.
+
+Add a query of type **GraphQL**, source **URL**, URL `https://netbox.example.com/graphql/`, parser **Backend**, and the
+query:
+
+```graphql
+query {
+  interface_list(
+    filters: {
+      device: { name: { regex: "^(${device:pipe})$" } }
+      OR: { device: { virtual_chassis: { name: { regex: "^(${device:pipe})$" } } } }
+    }
+  ) {
+    id
+    name
+    type
+    enabled
+    mgmt_only
+    label
+    description
+    lag {
+      name
+    }
+    untagged_vlan {
+      vid
+    }
+    device {
+      name
+      device_type {
+        model
+      }
+      virtual_chassis {
+        name
+      }
+    }
+  }
+}
+```
+
+The members of a stack are switches of their own in NetBox, where the monitoring sees a single one. This root selector gives
+them the name of their virtual chassis:
+
+```text
+$map(data.interface_list, function($i) { $merge([$i, { "switch": $i.device.virtual_chassis ? $i.device.virtual_chassis.name : $i.device.name }]) })
+```
+
+with the columns:
+
+| Selector                   | As            | Type    |
+| -------------------------- | ------------- | ------- |
+| `switch`                   | `device`      | string  |
+| `name`                     | `port`        | string  |
+| `type`                     | `type`        | string  |
+| `enabled`                  | `enabled`     | boolean |
+| `mgmt_only`                | `mgmt_only`   | boolean |
+| `label`                    | `label`       | string  |
+| `description`              | `description` | string  |
+| `lag.name`                 | `lag`         | string  |
+| `untagged_vlan.vid`        | `vlan`        | string  |
+| `device.device_type.model` | `model`       | string  |
+
+Then add the [Prometheus](#prometheus) queries. The name of a switch, or of its virtual chassis, must be the `instance` of
+its metrics. The names of the ports can be long in NetBox, `GigabitEthernet1/0/1`, and short in the metrics.
+
+- NetBox returns 1000 ports at most, its `MAX_PAGE_SIZE`, without telling that there are more: choose a few switches with
+  the variable.
+- The colour, the speed and the load come from the series, the VLAN and the disabled ports from NetBox.
+
+The [example dashboard][netbox-example] has these queries, a variable for the site, the role and the switch, and links to
+NetBox. Checked on NetBox 4.7 with Infinity 4.1.
+
+[netbox-example]: https://raw.githubusercontent.com/Kentrow/grafana-switchports-panel/main/examples/dashboards/switch-ports-netbox-prometheus.json
+
 ### UniFi
 
 These two ways are only checked against made-up data, written after the names that the devices and UnPoller give.

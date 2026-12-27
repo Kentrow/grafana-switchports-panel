@@ -54,8 +54,8 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
 - `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the placement, `data.json`,
   the states and the labelled series, `views.json`, the colours, the alerts and the links, and `navigation.json`, the
   highlight, the keyboard and the layouts, for the e2e tests; `live.json`, the Prometheus recipe on the metrics of
-  `dev/exporter`; and `lab.json`, the switches of `lab/`.
-- Never edit the generated fixtures or `provisioning/dashboards/*.json` by hand: change the scripts of `scripts/` and
+  `dev/exporter`; and `lab.json`, the switches of `lab/`. It also writes the dashboard to import of `examples/dashboards/`.
+- Never edit the generated fixtures, `provisioning/dashboards/*.json` or `examples/dashboards/*.json` by hand: change the scripts of `scripts/` and
   run them. The CI fails when the committed files differ from what the scripts write.
 
 ## Commit messages
