@@ -212,6 +212,20 @@ describe('ports broken out', () => {
     const broken = list.map((p) => (p.name === '1/1/49:2' ? { ...p, state: 'up' as const } : p));
     expect(bandsOf(broken)[0].blocks[1].slots).toMatchObject([{ kind: 'lanes', shared: [{ name: '1/1/49' }] }]);
   });
+
+  it('draws the lanes of a port that stays up once broken out, and only they have a speed', () => {
+    // Nokia SR Linux: ethernet-1/49 is up without speed, whatever its lanes.
+    const cage = (whole: Partial<Port>, lanes: Partial<Port>) =>
+      bandsOf([
+        ...ports('ethernet-1/', 1, 48),
+        port('ethernet-1/49', { state: 'up', ...whole }),
+        ...ports('ethernet-1/49/', 1, 4, lanes),
+      ])[0].blocks[1].slots[0].kind;
+    expect(cage({ speed: 0 }, { speed: 25000 })).toBe('lanes');
+    expect(cage({}, { state: 'up' })).toBe('lanes');
+    expect(cage({ speed: 100000 }, { speed: 25000 })).toBe('port');
+    expect(cage({}, {})).toBe('port');
+  });
 });
 
 describe('interfaces of the same cage', () => {
@@ -280,6 +294,20 @@ describe('interfaces left out', () => {
     const { devices, issues } = place([port('port1', { speed: 1 }), port('port1', { speed: 2 })]);
     expect(devices[0].bands[0].blocks[0].slots).toMatchObject([{ port: { speed: 1 } }]);
     expect(issues).toMatchObject([{ kind: 'duplicate', level: 'warning' }]);
+  });
+
+  it('draws two ports of the same name that the data numbers apart', () => {
+    // On UniFi switches, the names are free: several ports can be called Unused.
+    const { devices, issues } = place([
+      port('Unused', { imposed: { number: 1 } }),
+      port('Unused', { imposed: { number: 2 } }),
+      port('Unused', { imposed: { number: 2 } }),
+    ]);
+    expect(devices[0].bands[0].blocks[0].slots.map((s) => [s.number, s.kind])).toEqual([
+      [1, 'port'],
+      [2, 'port'],
+    ]);
+    expect(issues).toMatchObject([{ kind: 'duplicate', message: expect.stringContaining('1 interface ') }]);
   });
 
   it('draws a device that has only virtual interfaces as an empty device', () => {

@@ -48,8 +48,12 @@ function originOf(placed: Placed[]): number {
   return placed.some((p) => p.position.number === 0 && counts.get(p.prefix) === most) ? 0 : 1;
 }
 
+/** What makes a row another port than the one before: its name, and its number when the data gives one. */
+const keyOf = ({ name, imposed: { member, module, number, lane } }: Port) =>
+  number === undefined ? name : JSON.stringify([name, member, module, number, lane]);
+
 function placeDevice(device: string, rows: Port[], options: PlaceOptions, isHidden: (name: string) => boolean) {
-  const names = new Set<string>();
+  const seen = new Set<string>();
   const duplicates: Port[] = [];
   const hidden: Port[] = [];
   const virtual: Port[] = [];
@@ -58,10 +62,10 @@ function placeDevice(device: string, rows: Port[], options: PlaceOptions, isHidd
   const lists = { virtual, management, port: candidates };
   for (const port of rows) {
     const kind = interfaceKind(port);
-    if (kind !== 'virtual' && names.has(port.name)) {
+    if (kind !== 'virtual' && seen.has(keyOf(port))) {
       duplicates.push(port);
     } else {
-      names.add(port.name);
+      seen.add(keyOf(port));
       (isHidden(port.name) ? hidden : lists[kind]).push(port);
     }
   }

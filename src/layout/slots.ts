@@ -44,9 +44,11 @@ function slotContent(items: Placed[], firstLane: number, notes: SlotNotes) {
   if (lanes.length === 0 || (whole.length === 0 && lanes.every((i) => i.position.lane === firstLane))) {
     return { kind: 'port' as const, ...pick(items, notes) };
   }
-  // Aruba CX lists a port and its lanes together, whatever its mode: the lanes count when they alone are up.
-  const isUp = (i: Placed) => i.port.state === 'up';
-  if (whole.length > 0 && (whole.some(isUp) || !lanes.some(isUp))) {
+  // Aruba CX lists a port and its lanes together whatever its mode, and Nokia SR Linux leaves a port up, without speed,
+  // once broken out: the lanes count when one of them is up, or when only they have a speed.
+  const hasSpeed = (i: Placed) => (i.port.speed ?? 0) > 0;
+  const brokenOut = lanes.some((i) => i.port.state === 'up') || (lanes.some(hasSpeed) && !whole.some(hasSpeed));
+  if (whole.length > 0 && !brokenOut) {
     const { port, shared } = pick(whole, notes);
     const others = lanes.map((i) => i.port);
     notes.shared.push(...others);
