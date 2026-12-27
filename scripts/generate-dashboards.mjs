@@ -135,7 +135,10 @@ write(
   ]
 );
 
-// The switches of lab/, from tables until the panel reads the labelled series.
+// The switches of lab/, from tables until the panel reads the labelled series. Only the labels that the three queries
+// share are kept, else their rows are not merged.
+const interfaces = (metric, ...labels) =>
+  `max by (${['instance', 'ifName', 'ifDescr', ...labels].join(', ')}) (${metric}{job="snmp-lab"})`;
 write('lab.json', 'switch-ports-lab', 'Switch ports lab', [
   panel(
     1,
@@ -144,9 +147,9 @@ write('lab.json', 'switch-ports-lab', 'Switch ports lab', [
     {
       datasource: PROMETHEUS,
       targets: instant([
-        'ifOperStatus{job="snmp-lab"}',
-        'ifHighSpeed{job="snmp-lab"}',
-        'ifType_info{job="snmp-lab"}',
+        interfaces('ifOperStatus'),
+        interfaces('ifHighSpeed'),
+        interfaces('ifType_info', 'ifType'),
       ]).map((target) => ({ ...target, format: 'table' })),
       transformations: [
         { id: 'merge', options: {} },

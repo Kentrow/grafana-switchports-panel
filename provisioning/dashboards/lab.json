@@ -35,7 +35,7 @@
             "uid": "prometheus"
           },
           "refId": "A",
-          "expr": "ifOperStatus{job=\"snmp-lab\"}",
+          "expr": "max by (instance, ifName, ifDescr) (ifOperStatus{job=\"snmp-lab\"})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -46,7 +46,7 @@
             "uid": "prometheus"
           },
           "refId": "B",
-          "expr": "ifHighSpeed{job=\"snmp-lab\"}",
+          "expr": "max by (instance, ifName, ifDescr) (ifHighSpeed{job=\"snmp-lab\"})",
           "instant": true,
           "range": false,
           "format": "table"
@@ -57,7 +57,7 @@
             "uid": "prometheus"
           },
           "refId": "C",
-          "expr": "ifType_info{job=\"snmp-lab\"}",
+          "expr": "max by (instance, ifName, ifDescr, ifType) (ifType_info{job=\"snmp-lab\"})",
           "instant": true,
           "range": false,
           "format": "table"
