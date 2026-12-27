@@ -3,8 +3,8 @@
 The front panel of your switches, port by port, laid out from the interface names and coloured by link state or by any
 metric.
 
-**Work in progress**: the panel draws the ports at their place, with their state. The colours by value, the port card and
-the alerts come next.
+**Work in progress**: the panel draws the ports at their place, with their state, their colour, their alerts and their
+card. The highlight by variable, the keyboard and the layouts of odd models come next.
 
 ## Requirements
 
@@ -49,6 +49,7 @@ ifConnectorPresent{instance=~"$device"}
 - The labels `ifDescr`, `ifAlias` and `ifType` fill their column when no metric does.
 - The result of a calculation takes its name from the **Legend** of its query, `speed` for instance. Without one, it is
   `Value #` and the letter of the query.
+- The alerts come with `ALERTS{instance=~"$device", alertstate="firing"}`, see [Alerts](#alerts).
 - With a range query, the last value counts. A series that stops before the others of its query is not monitored any
   more; when they all stop together, only an instant query tells it.
 
@@ -56,6 +57,15 @@ For [node_exporter](https://github.com/prometheus/node_exporter) on a Linux swit
 `node_network_info{instance=~"$device"}`. The interface is in the label `device` and the states in the labels of the
 metric: set **Series port label** to `device`, and in **Columns**, `status` to `operstate`, `admin_status` to
 `adminstate`.
+
+Load of the busiest way, from 0 to 1, with `load` as **Legend**:
+
+```promql
+(
+  rate(ifHCInOctets{instance=~"$device"}[5m]) > rate(ifHCOutOctets{instance=~"$device"}[5m])
+  or rate(ifHCOutOctets{instance=~"$device"}[5m])
+) * 8 / (ifHighSpeed{instance=~"$device"} * 1e6 > 0)
+```
 
 ### Table
 
@@ -69,13 +79,19 @@ options.
 | `status`                             | `ifOperStatus`                              | State of the link                                                           |
 | `admin_status`                       | `ifAdminStatus`, `enabled`                  | What the administrator wants                                                |
 | `speed`                              | `ifHighSpeed`                               | Mbit/s; the fastest interface of a cage is drawn                            |
-| `description`                        | `ifAlias`, `port_name`                      | Tells the ports that should be up, see **Expected up**                      |
+| `description`                        | `ifAlias`, `port_name`                      | In the card; also tells the ports that should be up, see **Expected up**    |
+| `value`                              |                                             | Gives the colour, see [Colours](#colours)                                   |
+| `vlan`                               | `untagged_vlan`                             | Native or access VLAN                                                       |
+| `poe_status`                         | `pethPsePortDetectionStatus`                | `3` draws a bolt, `4` and `6` a bolt in fault                               |
+| `lag`                                |                                             | Aggregate that the port belongs to                                          |
 | `type`                               | `ifType`                                    | Leaves out virtual interfaces; NetBox types also tell cages                 |
 | `connector`                          | `ifConnectorPresent`                        | False leaves out an interface whose name gives no place                     |
 | `mgmt_only`                          |                                             | True for the management port                                                |
 | `expected`                           |                                             | True for a port that should be up, see **Expected up**                      |
 | `ifDescr`                            |                                             | Second name, next to `ifName`: tells the aggregates that are named as ports |
 | `member`, `module`, `number`, `lane` | `port_num` for `number`                     | Place of the port, instead of the one its name gives                        |
+
+Any other column goes in the card of the port: an LLDP neighbour, a MAC address, a counter.
 
 Give the `type` when you can: without it, a virtual interface with an unusual name is drawn as a port. In a table with a
 time field, the latest row of each port counts.
@@ -94,6 +110,44 @@ With [UnPoller](https://unpoller.com), query `unpoller_device_port_port_speed_bp
 panel tells it from the speed. Set `dead_ports = true` in its Prometheus section: by default, it leaves out the ports
 without link.
 
+### Alerts
+
+A table with an `alertname` column, or series with an `alertname` label, such as `ALERTS` in Prometheus:
+
+- `device` and `port` say where the alert is, as in the other data, and `severity` whether it is critical. The alerts that
+  are only `pending` are left out.
+- The port gets a badge with the number of its alerts, red when one is critical. It keeps the drawing of its state.
+- An alert without a port, or on an interface that is not drawn such as an aggregate, is written next to the name of the
+  switch. The alerts of the switches that are not in the panel are counted in the list of the corner.
+
+## Colours
+
+The colour of an active port is that of its value, with the thresholds, the colour scheme, the value mappings and the unit
+of the standard options of Grafana.
+
+- **Colour fields** lists the columns that give the colour: the first one that has a value for the port wins. A name of
+  the [table above](#table) works too: `speed` finds `ifHighSpeed`. Without it, the column is `value`.
+- A variable changes the view of the whole dashboard: create a custom variable `view` with the values
+  `load, speed, vlan, poe_status`, and set **Colour fields** to `$view`.
+- Give each column its own unit and thresholds with an override **Fields with name**. A colour scheme goes from the lowest
+  to the highest value of the column, unless **Min** and **Max** are set.
+- A text, or a VLAN, without value mappings has a colour per value. A port without link shows it as a band at its bottom:
+  a free socket also has a VLAN.
+- A port that is disabled or in fault keeps the drawing of its state.
+
+## Card and links
+
+The card shows what is known of the port under the pointer. **Card columns** chooses the other columns it shows, and
+accepts a label of the series.
+
+The data links of Grafana open on click, with the columns of the port, whatever the names of yours:
+
+```text
+/d/port-details?var-device=${__data.fields.device}&var-port=${__data.fields.port}
+```
+
+A single link is followed directly, several open a menu.
+
 ## States
 
 | State             | When                                                        | Drawing                |
@@ -108,6 +162,9 @@ without link.
 
 A port without link is not red: a free socket is normal. IF-MIB does not tell a port in fault, which looks free: only a
 source that gives the status as text, such as `err-disabled`, does.
+
+Next to the name of each switch, the summary counts the active ports, the free ones, without link or without module, and
+those in alert.
 
 ## Placement
 
@@ -125,20 +182,29 @@ Nothing disappears silently: the icon in the corner lists what is not drawn, and
 
 ## Options
 
-| Category | Option               | Default                                     | Effect                                                              |
-| -------- | -------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
-| Data     | Ports frame          | auto                                        | Query or name of the table of the ports                             |
-| Data     | Up values            | `up`, `1`, `true`, `active`, `connected`    | Status values that mean an active link                              |
-| Data     | Fault values         | `err-disabled`, `errdisabled`, `fault`      | Status values that mean a fault                                     |
-| Data     | Series device label  | `device`, `instance`, `host`                | Labels that name the switch of a series, the first one it has       |
-| Data     | Series port label    | `ifName`, `ifDescr`, `interface`, `port_id` | Labels that name its port                                           |
-| Columns  | One per column       | the names above                             | Field, or label, to read when it has another name                   |
-| Layout   | Naming               | Auto                                        | How to read the names, when a whole switch is unclear               |
-| Layout   | Rows                 | Auto                                        | One or two rows of ports                                            |
-| Layout   | Ports per group      | 12                                          | Ports between two gaps, 0 for no gap                                |
-| Layout   | Hidden interfaces    | none                                        | Names to leave out, `*` allowed                                     |
-| Layout   | Show management port | on                                          | Draws the management port on the left                               |
-| Display  | Expected up          | none                                        | Ports drawn in red without link: described ones, or `expected` ones |
+| Category     | Option               | Default                                     | Effect                                                              |
+| ------------ | -------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
+| Data         | Ports frame          | auto                                        | Query or name of the table of the ports                             |
+| Data         | Alerts frame         | auto                                        | Query or name of the alerts                                         |
+| Data         | Critical severities  | `critical`                                  | Severities drawn in red                                             |
+| Data         | Up values            | `up`, `1`, `true`, `active`, `connected`    | Status values that mean an active link                              |
+| Data         | Fault values         | `err-disabled`, `errdisabled`, `fault`      | Status values that mean a fault                                     |
+| Data         | Series device label  | `device`, `instance`, `host`                | Labels that name the switch of a series, the first one it has       |
+| Data         | Series port label    | `ifName`, `ifDescr`, `interface`, `port_id` | Labels that name its port                                           |
+| Data         | Colour fields        | `value`                                     | Columns that give the colour, variables accepted                    |
+| Columns      | One per column       | the names above                             | Field, or label, to read when it has another name                   |
+| Layout       | Naming               | Auto                                        | How to read the names, when a whole switch is unclear               |
+| Layout       | Rows                 | Auto                                        | One or two rows of ports                                            |
+| Layout       | Ports per group      | 12                                          | Ports between two gaps, 0 for no gap                                |
+| Layout       | Hidden interfaces    | none                                        | Names to leave out, `*` allowed                                     |
+| Layout       | Show management port | on                                          | Draws the management port on the left                               |
+| Display      | Expected up          | none                                        | Ports drawn in red without link: described ones, or `expected` ones |
+| Display      | Label template       | none                                        | Replaces the label: `{number} {vlan}`, `{value}` for the colour     |
+| Display      | Port label           | Number                                      | Number, value, VLAN or nothing, where it fits                       |
+| Display      | Show summary         | on                                          | Active and free ports, and those in alert, next to the name         |
+| Display      | Show legend          | on                                          | Ports by state, and key of the colours                              |
+| Interactions | Tooltip              | on                                          | Card of the port on hover                                           |
+| Interactions | Card columns         | all                                         | Other columns of the card, in this order                            |
 
 ## Feedback and contributing
 

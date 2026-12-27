@@ -19,6 +19,7 @@ npm run lint
 npm run test       # unit tests, watch mode; npm run test:ci for one run
 npm run test:perf  # performance budgets of large.csv, run apart and in band
 npm run e2e        # Playwright tests against the running server
+npm run e2e:visual # screenshots compared with their baselines, in Docker; e2e:visual:update accepts a change
 ```
 
 Changes to `src/plugin.json` need a restart of the Grafana server. The server runs the oldest Grafana version the
@@ -50,7 +51,7 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
   `captures/`, which git ignores. Those named `lab-` come from the simulated switches of [lab/](lab/README.md), which
   run the real system of the vendor.
 - `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the placement, `data.json`,
-  the states and the labelled series, both for the e2e tests, `live.json`, the Prometheus recipe on the metrics of
+  the states and the labelled series, and `views.json`, the colours, the alerts and the links, for the e2e tests, `live.json`, the Prometheus recipe on the metrics of
   `dev/exporter`, and `lab.json`, the switches of `lab/`.
 - Never edit the generated fixtures or `provisioning/dashboards/*.json` by hand: change the scripts of `scripts/` and
   run them. The CI fails when the committed files differ from what the scripts write.
@@ -65,7 +66,7 @@ checks both; the CI checks every commit of a pull request again.
 ## Pull requests
 
 Before opening one, run `npm run typecheck`, `npm run lint`, `npm run test:ci` and, for a change of the drawing or the
-interactions, `npm run e2e`. Add a line to `CHANGELOG.md` under the next version. The CI also runs the full plugin
+interactions, `npm run e2e` and `npm run e2e:visual`. Add a line to `CHANGELOG.md` under the next version. The CI also runs the full plugin
 validator on the archive, as the review of the catalog does; to run it yourself, zip `dist` in a folder named after the
 plugin id and run `npx -y @grafana/plugin-validator@latest -sourceCodeUri file://./ <archive>.zip`.
 
