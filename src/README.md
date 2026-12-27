@@ -220,6 +220,43 @@ NetBox. Checked on NetBox 4.7 with Infinity 4.1.
 
 [netbox-example]: https://raw.githubusercontent.com/Kentrow/grafana-switchports-panel/main/examples/dashboards/switch-ports-netbox-prometheus.json
 
+### Zabbix
+
+The [Zabbix](https://grafana.com/grafana/plugins/alexanderzobnin-zabbix-app/) data source, from its version 6.13, gives a
+table with a row per port. Its other queries give series without the name of the port.
+
+Add a query of type **Multi-metric Table**, with the group, the host `/^($device)$/` and **Show Host column**, then:
+
+- **Rows from** Item pattern, **Search by** Item Key, **Pattern** `/^net\.if\./`
+- two tag columns: `port` from the tag `interface`, and `description` from the tag `description`
+- these metric columns, by Item Key, with the aggregation Last:
+
+| Column    | Pattern              |
+| --------- | -------------------- |
+| `status`  | `/^net\.if\.status/` |
+| `type`    | `/^net\.if\.type/`   |
+| `ifSpeed` | `/^net\.if\.speed/`  |
+| `in`      | `/^net\.if\.in\[/`   |
+| `out`     | `/^net\.if\.out\[/`  |
+
+The values come as texts, which the states and the speed do not mind. To colour the ports by their traffic, add the
+transformation **Convert field type**, `in` and `out` as **Number**, then a unit, a maximum and a colour scheme.
+
+The problems are drawn as [alerts](#alerts), with a second query, of type **Problems**, and two transformations **Extract
+fields** that apply to this query only:
+
+1. **Source** `Problems`, **Format** JSON, **Replace all fields**, and the paths `hosts[0].name` as `device`, `name` as
+   `alertname`, and `severity`.
+2. **Source** `alertname`, **Format** RegExp, `/Interface (?<port>[^(]+)\(/`, which reads the port in the names that the
+   templates of Zabbix give to the problems of an interface.
+
+The severities are numbers there: set **Critical severities** to `4` and `5`, High and Disaster.
+
+These keys and these tags are those of the SNMP templates of Zabbix. They leave out the ports that are disabled or not
+present, which are drawn as empty places: change their macros `{$NET.IF.IFADMINSTATUS.NOT_MATCHES}` and
+`{$NET.IF.IFOPERSTATUS.NOT_MATCHES}` to have them. Checked on Zabbix 7.0 with its template Cisco IOS by SNMP and the version
+6.13 of the data source.
+
 ### UniFi
 
 These two ways are only checked against made-up data, written after the names that the devices and UnPoller give.
