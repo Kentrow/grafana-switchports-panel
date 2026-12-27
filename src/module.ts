@@ -1,4 +1,4 @@
-import { DataFrame, PanelPlugin } from '@grafana/data';
+import { DataFrame, FieldColorModeId, FieldConfigProperty, PanelPlugin, SelectableValue } from '@grafana/data';
 import { SwitchPanel } from './components/SwitchPanel';
 import { buildModel } from './model';
 import { COLUMN_NAMES, ColumnMapping, DEFAULT_OPTIONS, SwitchPortsOptions } from './types';
@@ -16,6 +16,8 @@ const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
   admin_status: 'What the administrator wants: down for a disabled port.',
   speed: 'Negotiated speed, in Mbit/s.',
   description: 'Description of the port.',
+  value: 'Gives the colour of the port, see Colour fields.',
+  vlan: 'Native or access VLAN.',
   type: 'ifType or NetBox type: leaves out the virtual interfaces.',
   connector: 'False leaves out an interface whose name gives no place.',
   mgmt_only: 'True for the management port.',
@@ -45,139 +47,172 @@ const frameKeys = (frames: DataFrame[] = []): string[] => [
   ...new Set(frames.filter((f) => f.fields.every((x) => !x.labels)).flatMap((f) => f.refId || f.name || [])),
 ];
 
+/**
+ * Options of a multi-select, typed as addMultiSelect wants them. Its TOption is the type of the value, an array, while
+ * its options hold one item each: the only cast of the module, kept here.
+ */
+const multiOptions = (values: string[]) => selectable(values) as unknown as Array<SelectableValue<string[]>>;
+
 const selectable = (values: string[]) => values.map((value) => ({ value, label: value }));
 
-export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel).setPanelOptions((builder) => {
-  builder
-    .addSelect({
-      path: 'frames.ports',
-      name: 'Ports frame',
-      description: 'Query or name of the table of the ports. Auto: the first table with a port column.',
-      category: DATA,
-      settings: {
-        allowCustomValue: true,
-        isClearable: true,
-        placeholder: 'auto',
-        options: [],
-        getOptions: async ({ data }) => selectable(frameKeys(data)),
+export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
+  // Standard options apply to the colour fields: thresholds, colour scheme, value mappings, unit, decimals, links.
+  .useFieldConfig({
+    // The panel never draws an empty value, and has no actions. Min and max stay: they place the percent thresholds and
+    // the continuous colour schemes.
+    disableStandardOptions: [FieldConfigProperty.Actions, FieldConfigProperty.NoValue],
+    standardOptions: {
+      [FieldConfigProperty.Color]: {
+        settings: { byValueSupport: true, bySeriesSupport: false, preferThresholdsMode: true },
+        defaultValue: { mode: FieldColorModeId.Thresholds },
       },
-    })
-    .addStringArray({
-      path: 'upValues',
-      name: 'Up values',
-      description: 'Status values that mean an active link, ignoring case.',
-      category: DATA,
-      defaultValue: DEFAULT_OPTIONS.upValues,
-    })
-    .addStringArray({
-      path: 'faultValues',
-      name: 'Fault values',
-      description: 'Status values that mean a fault, ignoring case. IF-MIB has none: the source must give it as text.',
-      category: DATA,
-      defaultValue: DEFAULT_OPTIONS.faultValues,
-    })
-    .addStringArray({
-      path: 'seriesDeviceLabels',
-      name: 'Series device label',
-      description: 'Labels of the time series that name the switch: the first one that a series has.',
-      category: DATA,
-      defaultValue: DEFAULT_OPTIONS.seriesDeviceLabels,
-    })
-    .addStringArray({
-      path: 'seriesPortLabels',
-      name: 'Series port label',
+    },
+  })
+  .setPanelOptions((builder) => {
+    builder
+      .addSelect({
+        path: 'frames.ports',
+        name: 'Ports frame',
+        description: 'Query or name of the table of the ports. Auto: the first table with a port column.',
+        category: DATA,
+        settings: {
+          allowCustomValue: true,
+          isClearable: true,
+          placeholder: 'auto',
+          options: [],
+          getOptions: async ({ data }) => selectable(frameKeys(data)),
+        },
+      })
+      .addStringArray({
+        path: 'upValues',
+        name: 'Up values',
+        description: 'Status values that mean an active link, ignoring case.',
+        category: DATA,
+        defaultValue: DEFAULT_OPTIONS.upValues,
+      })
+      .addStringArray({
+        path: 'faultValues',
+        name: 'Fault values',
+        description:
+          'Status values that mean a fault, ignoring case. IF-MIB has none: the source must give it as text.',
+        category: DATA,
+        defaultValue: DEFAULT_OPTIONS.faultValues,
+      })
+      .addStringArray({
+        path: 'seriesDeviceLabels',
+        name: 'Series device label',
+        description: 'Labels of the time series that name the switch: the first one that a series has.',
+        category: DATA,
+        defaultValue: DEFAULT_OPTIONS.seriesDeviceLabels,
+      })
+      .addStringArray({
+        path: 'seriesPortLabels',
+        name: 'Series port label',
+        description:
+          'Labels of the time series that name the port. For node_exporter: device, the switch is then in instance.',
+        category: DATA,
+        defaultValue: DEFAULT_OPTIONS.seriesPortLabels,
+      });
+    builder.addMultiSelect({
+      path: 'valueFields',
+      name: 'Colour fields',
       description:
-        'Labels of the time series that name the port. For node_exporter: device, the switch is then in instance.',
+        'Columns that give the colour, in order: each port takes the first one with a value. Variables are accepted, such as $view. Each one keeps its own thresholds and unit with an override "Fields with name". Empty: the value column.',
       category: DATA,
-      defaultValue: DEFAULT_OPTIONS.seriesPortLabels,
-    });
-  for (const column of COLUMN_NAMES) {
-    builder.addSelect({
-      path: `columns.${column}`,
-      name: column,
-      description: COLUMN_HELP[column],
-      category: COLUMNS,
+      defaultValue: DEFAULT_OPTIONS.valueFields,
       settings: {
         allowCustomValue: true,
-        isClearable: true,
-        placeholder: `${column} (default)`,
         options: [],
-        getOptions: async ({ data, options }) => selectable(columnNames(data, options)),
+        getOptions: async ({ data, options }) => multiOptions(columnNames(data, options)),
       },
     });
-  }
-  return builder
-    .addSelect({
-      path: 'naming',
-      name: 'Naming',
-      description: 'How to read the numbers of the interface names. Auto decides for each switch from all its names.',
-      category: LAYOUT,
-      defaultValue: DEFAULT_OPTIONS.naming,
-      settings: {
-        options: [
-          { value: 'auto', label: 'Auto' },
-          { value: 'member/module/port', label: 'member/module/port' },
-          { value: 'module/port', label: 'module/port' },
-          { value: 'module/port/lane', label: 'module/port/lane' },
-          { value: 'port/lane', label: 'port/lane' },
-        ],
-      },
-    })
-    .addRadio({
-      path: 'rows',
-      name: 'Rows',
-      description: 'Rows of ports. Auto: two above 12 ports.',
-      category: LAYOUT,
-      defaultValue: DEFAULT_OPTIONS.rows,
-      settings: {
-        options: [
-          { value: 'auto', label: 'Auto' },
-          { value: 1, label: '1' },
-          { value: 2, label: '2' },
-        ],
-      },
-    })
-    .addNumberInput({
-      path: 'portsPerGroup',
-      name: 'Ports per group',
-      description: 'Ports between two gaps, 0 for no gap.',
-      category: LAYOUT,
-      defaultValue: DEFAULT_OPTIONS.portsPerGroup,
-      settings: { min: 0, integer: true },
-    })
-    .addStringArray({
-      path: 'hidden',
-      name: 'Hidden interfaces',
-      description: 'Names of interfaces to leave out, * allowed: Vlan*.',
-      category: LAYOUT,
-      defaultValue: DEFAULT_OPTIONS.hidden,
-    })
-    .addBooleanSwitch({
-      path: 'showManagement',
-      name: 'Show management port',
-      description: 'Draws the management port apart, on the left.',
-      category: LAYOUT,
-      defaultValue: DEFAULT_OPTIONS.showManagement,
-    })
-    .addSelect({
-      path: 'expectedUp',
-      name: 'Expected up',
-      description: 'Ports drawn in red when they have no link. A free port is normal: none by default.',
-      category: DISPLAY,
-      defaultValue: DEFAULT_OPTIONS.expectedUp,
-      settings: {
-        options: [
-          { value: 'none', label: 'None' },
-          { value: 'description', label: 'Ports with a description' },
-          { value: 'expected', label: 'Ports whose expected column is true' },
-        ],
-      },
-    })
-    .addBooleanSwitch({
-      path: 'tooltip',
-      name: 'Tooltip',
-      description: 'Port card on hover and on focus.',
-      category: INTERACTIONS,
-      defaultValue: DEFAULT_OPTIONS.tooltip,
-    });
-});
+    for (const column of COLUMN_NAMES) {
+      builder.addSelect({
+        path: `columns.${column}`,
+        name: column,
+        description: COLUMN_HELP[column],
+        category: COLUMNS,
+        settings: {
+          allowCustomValue: true,
+          isClearable: true,
+          placeholder: `${column} (default)`,
+          options: [],
+          getOptions: async ({ data, options }) => selectable(columnNames(data, options)),
+        },
+      });
+    }
+    return builder
+      .addSelect({
+        path: 'naming',
+        name: 'Naming',
+        description: 'How to read the numbers of the interface names. Auto decides for each switch from all its names.',
+        category: LAYOUT,
+        defaultValue: DEFAULT_OPTIONS.naming,
+        settings: {
+          options: [
+            { value: 'auto', label: 'Auto' },
+            { value: 'member/module/port', label: 'member/module/port' },
+            { value: 'module/port', label: 'module/port' },
+            { value: 'module/port/lane', label: 'module/port/lane' },
+            { value: 'port/lane', label: 'port/lane' },
+          ],
+        },
+      })
+      .addRadio({
+        path: 'rows',
+        name: 'Rows',
+        description: 'Rows of ports. Auto: two above 12 ports.',
+        category: LAYOUT,
+        defaultValue: DEFAULT_OPTIONS.rows,
+        settings: {
+          options: [
+            { value: 'auto', label: 'Auto' },
+            { value: 1, label: '1' },
+            { value: 2, label: '2' },
+          ],
+        },
+      })
+      .addNumberInput({
+        path: 'portsPerGroup',
+        name: 'Ports per group',
+        description: 'Ports between two gaps, 0 for no gap.',
+        category: LAYOUT,
+        defaultValue: DEFAULT_OPTIONS.portsPerGroup,
+        settings: { min: 0, integer: true },
+      })
+      .addStringArray({
+        path: 'hidden',
+        name: 'Hidden interfaces',
+        description: 'Names of interfaces to leave out, * allowed: Vlan*.',
+        category: LAYOUT,
+        defaultValue: DEFAULT_OPTIONS.hidden,
+      })
+      .addBooleanSwitch({
+        path: 'showManagement',
+        name: 'Show management port',
+        description: 'Draws the management port apart, on the left.',
+        category: LAYOUT,
+        defaultValue: DEFAULT_OPTIONS.showManagement,
+      })
+      .addSelect({
+        path: 'expectedUp',
+        name: 'Expected up',
+        description: 'Ports drawn in red when they have no link. A free port is normal: none by default.',
+        category: DISPLAY,
+        defaultValue: DEFAULT_OPTIONS.expectedUp,
+        settings: {
+          options: [
+            { value: 'none', label: 'None' },
+            { value: 'description', label: 'Ports with a description' },
+            { value: 'expected', label: 'Ports whose expected column is true' },
+          ],
+        },
+      })
+      .addBooleanSwitch({
+        path: 'tooltip',
+        name: 'Tooltip',
+        description: 'Port card on hover and on focus.',
+        category: INTERACTIONS,
+        defaultValue: DEFAULT_OPTIONS.tooltip,
+      });
+  });

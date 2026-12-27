@@ -1,29 +1,12 @@
 import { buildModel } from './model';
+import { portsOf } from './layout/ports';
 import { describeLayout } from './testing/describe';
 import { loadFixture } from './testing/fixtures';
 import { series } from './testing/series';
-import { DEFAULT_OPTIONS, DeviceLayout, Port, SwitchPortsOptions } from './types';
+import { DEFAULT_OPTIONS, DeviceLayout, SwitchPortsOptions } from './types';
 
 const model = (fixture: string, options: Partial<SwitchPortsOptions> = {}) =>
   buildModel(loadFixture(fixture), { ...DEFAULT_OPTIONS, ...options });
-
-/** Every port found in a front panel, whatever its place. */
-const portsOf = ({ management, bands, unplaced }: DeviceLayout): Port[] => [
-  ...management,
-  ...unplaced,
-  ...bands
-    .flatMap((b) => b.blocks.flatMap((k) => k.slots))
-    .flatMap((slot) => {
-      switch (slot.kind) {
-        case 'port':
-          return [slot.port, ...slot.shared];
-        case 'lanes':
-          return [...slot.lanes.filter((l): l is Port => l !== undefined), ...slot.shared];
-        case 'empty':
-          return [];
-      }
-    }),
-];
 
 /** Options of the recipe of node_exporter. */
 const NODE_EXPORTER: Partial<SwitchPortsOptions> = {

@@ -32,6 +32,8 @@ export interface Port {
   speed?: number;
   type?: string;
   connector?: boolean;
+  description?: string;
+  vlan?: string;
   /** ifDescr, when it is not the name. */
   descr?: string;
   mgmtOnly?: boolean;
@@ -95,6 +97,7 @@ export type IssueKind =
   | 'no-ports-frame'
   | 'missing-frame'
   | 'ignored-frame'
+  | 'missing-colour'
   | 'unlabelled-series'
   | 'unmatched-series'
   | 'missing-name'
@@ -120,20 +123,8 @@ export type RowsOption = 'auto' | 1 | 2;
 
 /** Columns of the ports table that the options can map to another field. */
 export const COLUMN_NAMES = [
-  ...[
-    'port',
-    'device',
-    'status',
-    'admin_status',
-    'speed',
-    'description',
-    'type',
-    'connector',
-    'mgmt_only',
-    'expected',
-    'ifDescr',
-  ],
-  ...['member', 'module', 'number', 'lane'],
+  ...['port', 'device', 'status', 'admin_status', 'speed', 'description', 'value', 'vlan'],
+  ...['type', 'connector', 'mgmt_only', 'expected', 'ifDescr', 'member', 'module', 'number', 'lane'],
 ] as const;
 
 /** Field to read for a column of the contract, when it has another name. */
@@ -152,6 +143,8 @@ export interface SwitchPortsOptions {
   /** Labels that name the port of a series. */
   seriesPortLabels: string[];
   columns: ColumnMapping;
+  /** Columns that give the colour, in order: each port takes the first one with a value. Empty: the value column. */
+  valueFields: string[];
   naming: Naming;
   rows: RowsOption;
   /** Ports between two gaps; 0 for none. */
@@ -172,6 +165,7 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   seriesDeviceLabels: ['device', 'instance', 'host'],
   seriesPortLabels: ['ifName', 'ifDescr', 'interface', 'port_id'],
   columns: {},
+  valueFields: [],
   naming: 'auto',
   rows: 'auto',
   portsPerGroup: 12,

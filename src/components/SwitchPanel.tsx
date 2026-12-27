@@ -2,13 +2,17 @@ import React, { useMemo } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2, PanelProps } from '@grafana/data';
 import { PanelDataErrorView } from '@grafana/runtime';
-import { useStyles2 } from '@grafana/ui';
+import { useStyles2, useTheme2 } from '@grafana/ui';
+import { missingColourIssue } from '../layout/issues';
 import { bandGeometry, bandLabels, portSize } from '../layout/geometry';
+import { portsOf } from '../layout/ports';
 import { buildModel } from '../model';
 import { Band, DEFAULT_OPTIONS, DeviceLayout, SwitchPortsOptions } from '../types';
 import { BAND_PADDING, bandRows, Faceplate } from './Faceplate';
 import { IssueIndicator } from './IssueIndicator';
+import { PortLook, portLooks } from './portLook';
 import { portTitle } from './states';
+import { resolveList } from './variables';
 
 /** Width kept for the label of the bands, and for a vertical scrollbar. */
 const LABEL_WIDTH = 32;
@@ -18,11 +22,25 @@ const SCROLLBAR = 16;
 const bandsOf = ({ bands, management }: DeviceLayout): Band[] =>
   bands.length === 0 && management.length > 0 ? [{ blocks: [] }] : bands;
 
+/** Colour of the value of a port without place, with the band of a port without link. */
+const chipColour = ({ fill, text, band }: PortLook = {}): React.CSSProperties =>
+  fill ? { background: fill, color: text } : band ? { boxShadow: `inset 0 -3px ${band}` } : {};
+
 /** Draws the front panel of each switch. */
-export function SwitchPanel({ id, data, fieldConfig, options: saved, width, height }: PanelProps<SwitchPortsOptions>) {
+export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
+  const { id, data, fieldConfig, options: saved, width, height, timeZone, replaceVariables } = props;
+  const theme = useTheme2();
   const styles = useStyles2(getStyles);
   const options = useMemo(() => ({ ...DEFAULT_OPTIONS, ...saved }), [saved]);
   const model = useMemo(() => buildModel(data.series, options), [data.series, options]);
+  // Resolved from variables on each render, and compared as a string, so that the looks are only computed on a change.
+  const colourKey = resolveList(options.valueFields, replaceVariables).join('\n');
+  const { looks, missing } = useMemo(() => {
+    const valueFields = colourKey ? colourKey.split('\n') : [];
+    const ports = model.devices.flatMap(portsOf);
+    return portLooks(ports, model.portsFrame, { valueFields, columns: options.columns }, theme, timeZone);
+  }, [model, colourKey, options.columns, theme, timeZone]);
+  const issues = useMemo(() => [...missing.map(missingColourIssue), ...model.issues], [missing, model.issues]);
   const drawn = useMemo(
     () =>
       model.devices.map((layout) => {
@@ -61,7 +79,7 @@ export function SwitchPanel({ id, data, fieldConfig, options: saved, width, heig
   );
   return (
     <div className={styles.panel} style={{ width, height }} data-testid="switch-ports">
-      <IssueIndicator issues={model.issues} />
+      <IssueIndicator issues={issues} />
       <div className={styles.scroll}>
         {drawn.map(({ layout, bands }) => (
           <section key={layout.device} className={styles.device} data-testid={`device-${layout.device}`}>
@@ -78,6 +96,7 @@ export function SwitchPanel({ id, data, fieldConfig, options: saved, width, heig
                   geometry={geometry}
                   size={size}
                   management={management}
+                  looks={looks}
                   label={[layout.device, label].filter(Boolean).join(' ') || 'Switch'}
                 />
               </div>
@@ -90,6 +109,7 @@ export function SwitchPanel({ id, data, fieldConfig, options: saved, width, heig
                     key={port.name}
                     className={cx(styles.chip, styles[port.state])}
                     title={portTitle(port)}
+                    style={chipColour(looks.get(port))}
                     data-testid={`port-${port.name}`}
                     data-port={port.name}
                     data-state={port.state}

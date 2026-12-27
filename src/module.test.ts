@@ -6,7 +6,11 @@ import { DEFAULT_OPTIONS } from './types';
 
 // Grafana fills the registry of the option editors at run time.
 standardEditorsRegistry.setInit(() =>
-  ['boolean', 'number', 'strings', 'select', 'radio'].map((id) => ({ id, name: id, editor: () => null }))
+  ['boolean', 'number', 'strings', 'select', 'multi-select', 'radio'].map((id) => ({
+    id,
+    name: id,
+    editor: () => null,
+  }))
 );
 
 describe('module', () => {

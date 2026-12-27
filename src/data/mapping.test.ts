@@ -23,6 +23,8 @@ describe('readPorts', () => {
         connector: true,
         mgmtOnly: undefined,
         descr: undefined,
+        description: undefined,
+        vlan: undefined,
         imposed: {},
       },
     ]);

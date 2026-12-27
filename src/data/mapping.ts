@@ -11,6 +11,8 @@ const COLUMNS: Record<keyof ColumnMapping, readonly string[]> = {
   admin_status: ['admin_status', 'ifAdminStatus', 'enabled'],
   speed: ['speed', 'ifHighSpeed'],
   description: ['description', 'ifAlias', 'port_name'],
+  value: ['value'],
+  vlan: ['vlan', 'untagged_vlan'],
   type: ['type', 'ifType'],
   connector: ['connector', 'ifConnectorPresent'],
   mgmt_only: ['mgmt_only'],
@@ -50,7 +52,7 @@ export function findField(frame: DataFrame, name: string): Field | undefined {
 }
 
 /** Fields of a column, by preference: the one chosen in the options, else those that have one of its names. */
-function columnFields(frame: DataFrame, column: Column, columns: ColumnMapping): Field[] {
+export function columnFields(frame: DataFrame, column: Column, columns: ColumnMapping): Field[] {
   const chosen = columns[column] ? findField(frame, columns[column]) : undefined;
   return chosen ? [chosen] : COLUMNS[column].flatMap((name) => findField(frame, name) ?? []);
 }
@@ -142,7 +144,8 @@ export function readPorts(
   };
   const [status, admin, expected] = [reader('status'), reader('admin_status'), reader('expected')];
   const [speed, type, connector] = [reader('speed'), reader('type'), reader('connector')];
-  const [mgmtOnly, descr, description] = [reader('mgmt_only'), reader('ifDescr'), reader('description')];
+  const [mgmtOnly, descr] = [reader('mgmt_only'), reader('ifDescr')];
+  const [description, vlan] = [reader('description'), reader('vlan')];
   const named = columnFields(frame, 'ifDescr', columns)[0] === name;
   const parts = POSITION_PARTS.map((part) => ({ part, read: reader(part) }));
   const number = reader('number');
@@ -180,6 +183,8 @@ export function readPorts(
       type: toText(type(row)),
       connector: toBoolean(connector(row)),
       mgmtOnly: toBoolean(mgmtOnly(row)),
+      description: facts.description,
+      vlan: toText(vlan(row)),
       descr: named ? undefined : toText(descr(row)),
       imposed,
     });

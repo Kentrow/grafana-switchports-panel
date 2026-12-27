@@ -53,3 +53,9 @@ export const ambiguousIssue = (device: string) =>
 
 export const sparseIssue = (device: string) =>
   deviceIssue('sparse', device, 'the port numbers are too far apart to draw the missing ones.');
+
+export const missingColourIssue = (name: string): Issue => ({
+  kind: 'missing-colour',
+  level: 'warning',
+  message: `No column "${name}" to colour the ports.`,
+});

@@ -113,6 +113,32 @@ describe('SwitchPanel', () => {
     expect(unplaced).toHaveAttribute('title', 'Uplink to core: fault');
   });
 
+  it('colours the active ports by the column that a variable chooses', () => {
+    const fill = (view: string, name: string) => {
+      const { unmount } = draw('quick-start', { valueFields: ['$view'] }, { view: [view] });
+      const rect = screen.getByTestId(`port-${name}`).querySelector('rect')!;
+      const colour = rect.style.fill;
+      unmount();
+      return colour;
+    };
+    expect(fill('vlan', 'Gi1/0/1')).not.toBe('');
+    expect(fill('vlan', 'Gi1/0/1')).not.toBe(fill('vlan', 'Gi1/0/4'));
+    expect(fill('vlan', 'Gi1/0/2')).toBe('');
+    expect(fill('description', 'Gi1/0/1')).not.toBe(fill('vlan', 'Gi1/0/1'));
+  });
+
+  it('marks the VLAN of a port without link with a band', () => {
+    draw('quick-start', { valueFields: ['vlan'] });
+    const bands = (name: string) => screen.getByTestId(`port-${name}`).querySelectorAll('[data-mark="band"]').length;
+    expect([bands('Gi1/0/1'), bands('Gi1/0/2'), bands('Gi1/0/3')]).toEqual([0, 1, 0]);
+  });
+
+  it('says that a colour field is missing', async () => {
+    draw('quick-start', { valueFields: ['laod'] });
+    fireEvent.mouseEnter(screen.getByTestId('issues'));
+    expect(await screen.findByTestId('issues-list')).toHaveTextContent('No column "laod" to colour the ports');
+  });
+
   it('follows the options of the layout', () => {
     draw('stack', { hidden: ['Gi*'], showManagement: false });
     expect(portNames()).toHaveLength(12);

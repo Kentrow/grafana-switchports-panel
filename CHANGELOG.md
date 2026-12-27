@@ -15,3 +15,5 @@
 - States of a port: link up, no link, disabled by the administrator, fault, expected up, no module, not monitored.
   Options Fault values and Expected up.
 - Metrics of UnPoller without a transformation: the link is told from the speed.
+- Colour of the ports by any column, with the thresholds, colour schemes and value mappings of Grafana, or a colour per
+  VLAN. Option Colour fields, which accepts a variable.
