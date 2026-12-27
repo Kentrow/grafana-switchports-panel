@@ -39,7 +39,12 @@ const instant = (exprs) =>
     format: 'time_series',
   }));
 
-function panel(id, title, gridPos, { targets, datasource = TESTDATA, options = {}, transformations = [] }) {
+function panel(
+  id,
+  title,
+  gridPos,
+  { targets, datasource = TESTDATA, options = {}, transformations = [], fieldConfig = {} }
+) {
   return {
     id,
     type: PANEL_TYPE,
@@ -49,7 +54,7 @@ function panel(id, title, gridPos, { targets, datasource = TESTDATA, options = {
     targets,
     options,
     transformations,
-    fieldConfig: { defaults: {}, overrides: [] },
+    fieldConfig: { defaults: {}, overrides: [], ...fieldConfig },
   };
 }
 
@@ -117,6 +122,89 @@ write('dashboard.json', 'switch-ports-e2e', 'Switch ports e2e', [
 
 write('data.json', 'switch-ports-data', 'Switch ports data', column(DATA, 1, 0));
 
+/** Settings of the column `name`, whatever the view. */
+const override = (name, properties) => ({
+  matcher: { id: 'byName', options: name },
+  properties: Object.entries(properties).map(([id, value]) => ({ id, value })),
+});
+const mapping = (texts) => [
+  {
+    type: 'value',
+    options: Object.fromEntries(Object.entries(texts).map(([k, [text, color]], index) => [k, { text, color, index }])),
+  },
+];
+const link = (title, query) => ({ title, url: `/d/switch-ports-data?${query}` });
+const PORT_LINK = link('Port details', 'var-device=${__data.fields.device}&var-port=${__data.fields.port}');
+
+/** One threshold per step, the first one without value. */
+const thresholds = (...steps) => ({
+  mode: 'absolute',
+  steps: steps.map(([color, value = null]) => ({ color, value })),
+});
+const LOAD = {
+  unit: 'percentunit',
+  thresholds: thresholds(['green'], ['orange', 0.5], ['red', 0.8]),
+};
+
+const views = ['load', 'speed', 'vlan', 'poe_status'];
+write(
+  'views.json',
+  'switch-ports-views',
+  'Switch ports views',
+  [
+    panel(
+      1,
+      'Views',
+      { x: 0, y: 0, w: 24, h: 7 },
+      {
+        targets: queries('views'),
+        options: { valueFields: ['$view'] },
+        fieldConfig: {
+          defaults: { links: [PORT_LINK] },
+          overrides: [
+            override('load', LOAD),
+            override('speed', {
+              unit: 'Mbits',
+              mappings: mapping({
+                100: ['100 Mbit/s', 'orange'],
+                1000: ['1 Gbit/s', 'green'],
+                10000: ['10 Gbit/s', 'blue'],
+              }),
+            }),
+            override('poe_status', {
+              mappings: mapping({
+                1: ['Disabled', 'text'],
+                2: ['Searching', 'blue'],
+                3: ['Delivering power', 'green'],
+                4: ['Fault', 'red'],
+              }),
+            }),
+          ],
+        },
+      }
+    ),
+    panel(
+      2,
+      'Alerts',
+      { x: 0, y: 7, w: 24, h: 7 },
+      {
+        targets: queries('alerts'),
+        fieldConfig: { defaults: { links: [PORT_LINK, link('Switch', 'var-device=${__data.fields.device}')] } },
+      }
+    ),
+  ],
+  [
+    {
+      type: 'custom',
+      name: 'view',
+      label: 'View',
+      query: views.join(','),
+      current: { text: views[0], value: views[0] },
+      options: views.map((value, i) => ({ text: value, value, selected: i === 0 })),
+    },
+  ]
+);
+
 write(
   'live.json',
   'switch-ports-live',
@@ -133,6 +221,7 @@ write(
           'ifAdminStatus{instance=~"$device"}',
           'ifHighSpeed{instance=~"$device"}',
           'ifConnectorPresent{instance=~"$device"}',
+          'ALERTS{instance=~"$device", alertstate="firing"}',
         ]),
       }
     ),

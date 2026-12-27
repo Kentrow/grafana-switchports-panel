@@ -133,6 +133,51 @@ describe('SwitchPanel', () => {
     expect([bands('Gi1/0/1'), bands('Gi1/0/2'), bands('Gi1/0/3')]).toEqual([0, 1, 0]);
   });
 
+  describe('badges', () => {
+    const PORTS = [
+      'device,port,status,poe_status',
+      ...['sw-01,Gi1/0/1,1,3', 'sw-01,Gi1/0/2,1,4', 'sw-01,Gi1/0/3,2,2', 'sw-01,Gi1/0/4,1,'],
+      ...['sw-01,Te1/1/1,1,', 'sw-01,Gi1/1/1,6,', 'sw-01,Te1/1/2/1,1,', 'sw-01,Te1/1/2/2,1,', 'sw-01,Po1,1,'],
+    ].join('\n');
+    const drawAlerts = (...alerts: string[]) => {
+      const table = csvToFrame(['alertname,device,port,severity', ...alerts].join('\n'), 'B');
+      return render(<SwitchPanel {...panelProps([csvToFrame(PORTS, 'A'), table])} />);
+    };
+    const mark = (name: string, kind: string) =>
+      screen.getByTestId(`port-${name}`).querySelector(`[data-mark="${kind}"]`);
+
+    it('counts the alerts of a port, and tells when one is critical', () => {
+      drawAlerts('LinkFlap,sw-01,Gi1/0/1,warning', 'Errors,sw-01,Gi1/0/1,critical', 'Errors,sw-01,Gi1/0/3,warning');
+      expect(mark('Gi1/0/1', 'alert')).toHaveTextContent('2');
+      expect(mark('Gi1/0/1', 'alert')).toHaveAttribute('data-critical', 'true');
+      expect(mark('Gi1/0/3', 'alert')).toHaveAttribute('data-critical', 'false');
+      expect(mark('Gi1/0/4', 'alert')).toBeNull();
+    });
+
+    it('leaves the state of the port as it is', () => {
+      drawAlerts('Errors,sw-01,Gi1/0/3,critical');
+      expect(screen.getByTestId('port-Gi1/0/3')).toHaveAttribute('data-state', 'down');
+    });
+
+    it('shows on a cage the alert of another interface of the same place', () => {
+      drawAlerts('Errors,sw-01,Gi1/1/1,warning');
+      expect(mark('Te1/1/1', 'alert')).toHaveTextContent('1');
+    });
+
+    it('has no number on a lane, where there is no room for it', () => {
+      drawAlerts('Errors,sw-01,Te1/1/2/2,warning');
+      expect(mark('Te1/1/2/2', 'alert')).toHaveTextContent('');
+      expect(mark('Te1/1/2/1', 'alert')).toBeNull();
+    });
+
+    it('draws a bolt on the ports that deliver PoE, and another one in fault', () => {
+      drawAlerts();
+      expect(mark('Gi1/0/1', 'poe')).toHaveAttribute('data-poe', 'delivering');
+      expect(mark('Gi1/0/2', 'poe')).toHaveAttribute('data-poe', 'fault');
+      expect(mark('Gi1/0/3', 'poe')).toBeNull();
+    });
+  });
+
   it('says that a colour field is missing', async () => {
     draw('quick-start', { valueFields: ['laod'] });
     fireEvent.mouseEnter(screen.getByTestId('issues'));

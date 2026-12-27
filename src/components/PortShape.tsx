@@ -1,9 +1,9 @@
 import React from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
-import { Port, PortState } from '../types';
+import { Alert, PoeState, Port, PortState } from '../types';
 import { PortLook } from './portLook';
-import { portTitle } from './states';
+import { placeAlerts, portTitle } from './states';
 
 export type PortStyles = ReturnType<typeof getPortStyles>;
 
@@ -39,7 +39,7 @@ const Mark = ({ port, box: { x, y, width, height }, styles }: Pick<PortShapeProp
       return <line data-mark="bar" x1={x} y1={y + height} x2={x + width} y2={y} className={styles.bar} />;
     case 'fault': {
       const side = Math.min(width, height) * 0.4;
-      const path = `M${x + width - side},${y}h${side}v${side}z`;
+      const path = `M${x},${y}h${side}l${-side},${side}z`;
       return <path data-mark="corner" d={path} className={styles.corner} />;
     }
     default:
@@ -47,36 +47,85 @@ const Mark = ({ port, box: { x, y, width, height }, styles }: Pick<PortShapeProp
   }
 };
 
+/** Side under which a port has no room for the number of its alerts, in pixels. */
+const COUNT_SIZE = 18;
+
+/** Active alerts of a port: their number, or a dot on a small one. */
+const AlertBadge = ({ alerts, box, styles }: { alerts: Alert[]; box: Box; styles: PortStyles }) => {
+  const critical = alerts.some((alert) => alert.critical);
+  const side = Math.min(box.width, box.height);
+  const counted = side >= COUNT_SIZE;
+  const r = counted ? Math.min(7, side * 0.27) : Math.max(2, side * 0.2);
+  const [cx, cy] = [box.x + box.width - r + 1, box.y + r - 1];
+  return (
+    <g data-mark="alert" data-critical={critical} pointerEvents="none">
+      <circle {...{ cx, cy, r }} className={critical ? styles.critical : styles.warning} />
+      {counted && (
+        <text x={cx} y={cy} fontSize={r * 1.6} className={critical ? styles.criticalCount : styles.warningCount}>
+          {alerts.length > 9 ? '9+' : alerts.length}
+        </text>
+      )}
+    </g>
+  );
+};
+
+/** PoE at the bottom left: a bolt when the port delivers power, on a disc and struck through when it is in fault. */
+const Bolt = ({ poe, box, color, styles }: { poe: PoeState; box: Box; color?: string; styles: PortStyles }) => {
+  const side = Math.min(box.width, box.height);
+  const [w, h] = [side * 0.24, side * 0.42];
+  const disc = h * 0.6;
+  // The disc is wider than the bolt, and stays in the port.
+  const inset = poe === 'fault' ? disc - w / 2 : 0;
+  const [x, y] = [box.x + 1.5 + inset, box.y + box.height - h - 1.5 - (inset && disc - h / 2)];
+  const bolt = `M${x + w * 0.65},${y}L${x},${y + h * 0.58}h${w * 0.45}L${x + w * 0.35},${y + h}L${x + w},${y + h * 0.42}h${-w * 0.45}z`;
+  return (
+    <g data-mark="poe" data-poe={poe} pointerEvents="none">
+      {poe === 'fault' && <circle cx={x + w / 2} cy={y + h / 2} r={disc} className={styles.boltDisc} />}
+      <path d={bolt} className={poe === 'fault' ? styles.boltFault : styles.bolt} style={{ fill: color }} />
+      {poe === 'fault' && <line x1={x - 1} y1={y} x2={x + w + 1} y2={y + h} className={styles.boltStrike} />}
+    </g>
+  );
+};
+
 /** Number on a filled port, or over the bar of a disabled one. */
 const numberStyle = (state: PortState, styles: PortStyles) =>
   state === 'up' || state === 'fault' || state === 'disabled' ? styles[`${state}Number`] : undefined;
 
-export const PortShape = ({ port, shared, box, label, cage, look = {}, styles }: PortShapeProps) => (
-  <g data-testid={`port-${port.name}`} data-port={port.name} data-state={port.state}>
-    <title>{portTitle(port, shared)}</title>
-    <rect
-      {...box}
-      rx={cage ? 0 : 3}
-      className={cx(cage ? styles.cage : styles.copper, styles[port.state])}
-      // The outline still tells a port that nothing monitors.
-      style={look.fill ? { fill: look.fill, stroke: port.state === 'up' ? look.fill : undefined } : undefined}
-    />
-    {look.band && <Band color={look.band} box={box} />}
-    <Mark port={port} box={box} styles={styles} />
-    {label !== undefined && (
-      <text
-        x={box.x + box.width / 2}
-        y={box.y + box.height / 2}
-        className={cx(styles.number, numberStyle(port.state, styles))}
-        style={look.text ? { fill: look.text } : undefined}
-        // Three digits still fit in the port.
-        fontSize={Math.min(12, box.width * (label.length > 2 ? 0.45 : 0.55))}
-      >
-        {label}
-      </text>
-    )}
-  </g>
-);
+export const PortShape = ({ port, shared, box, label, cage, look = {}, styles }: PortShapeProps) => {
+  const alerts = placeAlerts(port, shared);
+  return (
+    <g data-testid={`port-${port.name}`} data-port={port.name} data-state={port.state}>
+      <title>{portTitle(port, shared)}</title>
+      <rect
+        {...box}
+        rx={cage ? 0 : 3}
+        className={cx(cage ? styles.cage : styles.copper, styles[port.state])}
+        // The outline still tells a port that nothing monitors.
+        style={look.fill ? { fill: look.fill, stroke: port.state === 'up' ? look.fill : undefined } : undefined}
+      />
+      {look.band && <Band color={look.band} box={box} />}
+      <Mark port={port} box={box} styles={styles} />
+      {label !== undefined && (
+        <text
+          x={box.x + box.width / 2}
+          y={box.y + box.height / 2}
+          className={cx(styles.number, numberStyle(port.state, styles))}
+          style={look.text ? { fill: look.text } : undefined}
+          // Three digits still fit in the port.
+          fontSize={Math.min(12, box.width * (label.length > 2 ? 0.45 : 0.55))}
+        >
+          {label}
+        </text>
+      )}
+      {port.poe && (
+        <Bolt poe={port.poe} box={box} color={port.poe === 'fault' ? undefined : look.text} styles={styles} />
+      )}
+      {alerts.length > 0 && <AlertBadge alerts={alerts} box={box} styles={styles} />}
+    </g>
+  );
+};
+
+const count = { textAnchor: 'middle', dominantBaseline: 'central', fontWeight: 'bold' } as const;
 
 export const getPortStyles = (theme: GrafanaTheme2) => ({
   copper: css({ fill: theme.colors.background.primary, stroke: theme.colors.border.strong }),
@@ -90,6 +139,14 @@ export const getPortStyles = (theme: GrafanaTheme2) => ({
   absent: css({ fill: 'none', stroke: theme.colors.border.strong, strokeDasharray: '1 2' }),
   unknown: css({ fill: 'none', stroke: theme.colors.text.secondary, strokeDasharray: '4 2' }),
   bar: css({ stroke: theme.colors.text.secondary, pointerEvents: 'none' }),
+  warning: css({ fill: theme.colors.warning.main, stroke: theme.colors.background.secondary }),
+  critical: css({ fill: theme.colors.error.main, stroke: theme.colors.background.secondary }),
+  warningCount: css({ ...count, fill: theme.colors.warning.contrastText }),
+  criticalCount: css({ ...count, fill: theme.colors.error.contrastText }),
+  bolt: css({ fill: theme.colors.text.primary }),
+  boltDisc: css({ fill: theme.colors.background.primary }),
+  boltFault: css({ fill: theme.colors.error.main }),
+  boltStrike: css({ stroke: theme.colors.error.main }),
   corner: css({ fill: theme.colors.error.contrastText, pointerEvents: 'none' }),
   number: css({
     fill: theme.colors.text.primary,

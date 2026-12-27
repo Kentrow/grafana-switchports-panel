@@ -93,6 +93,17 @@
           "instant": true,
           "range": false,
           "format": "time_series"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "refId": "E",
+          "expr": "ALERTS{instance=~\"$device\", alertstate=\"firing\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series"
         }
       ],
       "options": {},

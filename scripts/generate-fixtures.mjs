@@ -328,3 +328,53 @@ writeFrames('inventory', [
     .filter((n) => n !== 24)
     .map((n) => seriesFrame('ifHighSpeed', 'ifHighSpeed', labelsOf(n), n % 3 && n % 9 ? (n <= 24 ? 1000 : 10000) : 0)),
 ]);
+
+// An access switch with everything that a view can colour: the load, the speed, the VLAN and the PoE state. The ports
+// without link have a VLAN, a speed of 0 and no load; the last port and an uplink are disabled.
+const VIEW_VLANS = ['10', '10', '10', '20', '20', '30'];
+const VIEW_LOADS = [0.02, 0.12, 0.31, 0.56, 0.07, 0.83, 0.44];
+const viewPort = (i) => {
+  const [up, admin] = [i % 5 !== 3 && i !== 23, i !== 23];
+  const poe = !admin ? 1 : i === 8 ? 4 : up && i % 3 === 0 ? 3 : 2;
+  return [
+    ...[`Gi1/0/${i + 1}`, up ? 'up' : 'down', admin ? 'up' : 'down', up ? (i % 7 === 5 ? 100 : 1000) : 0],
+    ...[up ? VIEW_LOADS[i % VIEW_LOADS.length] : '', VIEW_VLANS[i % VIEW_VLANS.length], poe],
+    ...[i % 4 === 0 ? `Desk ${i + 1}` : '', '', ''],
+  ];
+};
+write('views', [
+  'device,port,status,admin_status,speed,load,vlan,poe_status,description,lag,lldp_neighbour',
+  ...[
+    ...Array.from({ length: 24 }, (_, i) => viewPort(i)),
+    ['Te1/1/1', 'up', 'up', 10000, 0.61, 'trunk', '', 'Uplink sw-core-01', 'Po1', 'sw-core-01'],
+    ['Te1/1/2', 'up', 'up', 10000, 0.58, 'trunk', '', 'Uplink sw-core-02', 'Po1', 'sw-core-02'],
+    ['Te1/1/3', 'notPresent', 'up', '', '', '', '', '', '', ''],
+    ['Te1/1/4', 'down', 'down', 0, '', '', '', 'Spare uplink', '', ''],
+  ].map((row) => ['sw-hq-01', ...row].join(',')),
+]);
+
+// Alerts as Prometheus gives them, one series of ALERTS each, next to the states: on a port, twice on the same one, on
+// an aggregate that is not drawn, on the switch itself, only pending, and on a switch that is not there.
+const alertPorts = [
+  ...Array.from({ length: 12 }, (_, i) => `Gi1/0/${i + 1}`),
+  'Te1/1/1',
+  'Te1/1/2/1',
+  'Te1/1/2/2',
+  'Po1',
+];
+const alertSeries = (alertname, severity, labels, alertstate = 'firing') =>
+  seriesFrame('alerts', 'ALERTS', { alertname, alertstate, instance: 'sw-hq-03', job: 'snmp', severity, ...labels }, 1);
+writeFrames('alerts', [
+  ...alertPorts.map((ifName, i) =>
+    seriesFrame('ifOperStatus', 'ifOperStatus', { ifName, instance: 'sw-hq-03', job: 'snmp' }, i % 4 === 1 ? 2 : 1)
+  ),
+  alertSeries('UplinkDown', 'critical', { ifName: 'Te1/1/1', ifAlias: 'Uplink sw-core-01' }),
+  alertSeries('LinkFlapping', 'warning', { ifName: 'Gi1/0/2' }),
+  alertSeries('InputErrors', 'warning', { ifName: 'Gi1/0/7' }),
+  alertSeries('HighLoad', 'critical', { ifName: 'Gi1/0/7' }),
+  alertSeries('InputErrors', 'warning', { ifName: 'Te1/1/2/2' }),
+  alertSeries('AggregateDegraded', 'warning', { ifName: 'Po1' }),
+  alertSeries('HighTemperature', 'warning', {}),
+  alertSeries('HighLoad', 'warning', { ifName: 'Gi1/0/1' }, 'pending'),
+  alertSeries('UplinkDown', 'critical', { instance: 'sw-hq-09', ifName: 'Te1/1/1' }),
+]);

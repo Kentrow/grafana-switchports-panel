@@ -1,0 +1,254 @@
+{
+  "uid": "switch-ports-views",
+  "title": "Switch ports views",
+  "tags": [
+    "switch-ports"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "custom",
+        "name": "view",
+        "label": "View",
+        "query": "load,speed,vlan,poe_status",
+        "current": {
+          "text": "load",
+          "value": "load"
+        },
+        "options": [
+          {
+            "text": "load",
+            "value": "load",
+            "selected": true
+          },
+          {
+            "text": "speed",
+            "value": "speed",
+            "selected": false
+          },
+          {
+            "text": "vlan",
+            "value": "vlan",
+            "selected": false
+          },
+          {
+            "text": "poe_status",
+            "value": "poe_status",
+            "selected": false
+          }
+        ]
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "kentrow-switchports-panel",
+      "title": "Views",
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "trlxrdZVk"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "views",
+          "scenarioId": "csv_content",
+          "csvContent": "device,port,status,admin_status,speed,load,vlan,poe_status,description,lag,lldp_neighbour\nsw-hq-01,Gi1/0/1,up,up,1000,0.02,10,3,Desk 1,,\nsw-hq-01,Gi1/0/2,up,up,1000,0.12,10,2,,,\nsw-hq-01,Gi1/0/3,up,up,1000,0.31,10,2,,,\nsw-hq-01,Gi1/0/4,down,up,0,,20,2,,,\nsw-hq-01,Gi1/0/5,up,up,1000,0.07,20,2,Desk 5,,\nsw-hq-01,Gi1/0/6,up,up,100,0.83,30,2,,,\nsw-hq-01,Gi1/0/7,up,up,1000,0.44,10,3,,,\nsw-hq-01,Gi1/0/8,up,up,1000,0.02,10,2,,,\nsw-hq-01,Gi1/0/9,down,up,0,,10,4,Desk 9,,\nsw-hq-01,Gi1/0/10,up,up,1000,0.31,20,3,,,\nsw-hq-01,Gi1/0/11,up,up,1000,0.56,20,2,,,\nsw-hq-01,Gi1/0/12,up,up,1000,0.07,30,2,,,\nsw-hq-01,Gi1/0/13,up,up,100,0.83,10,3,Desk 13,,\nsw-hq-01,Gi1/0/14,down,up,0,,10,2,,,\nsw-hq-01,Gi1/0/15,up,up,1000,0.02,10,2,,,\nsw-hq-01,Gi1/0/16,up,up,1000,0.12,20,3,,,\nsw-hq-01,Gi1/0/17,up,up,1000,0.31,20,2,Desk 17,,\nsw-hq-01,Gi1/0/18,up,up,1000,0.56,30,2,,,\nsw-hq-01,Gi1/0/19,down,up,0,,10,2,,,\nsw-hq-01,Gi1/0/20,up,up,100,0.83,10,2,,,\nsw-hq-01,Gi1/0/21,up,up,1000,0.44,10,2,Desk 21,,\nsw-hq-01,Gi1/0/22,up,up,1000,0.02,20,3,,,\nsw-hq-01,Gi1/0/23,up,up,1000,0.12,20,2,,,\nsw-hq-01,Gi1/0/24,down,down,0,,30,1,,,\nsw-hq-01,Te1/1/1,up,up,10000,0.61,trunk,,Uplink sw-core-01,Po1,sw-core-01\nsw-hq-01,Te1/1/2,up,up,10000,0.58,trunk,,Uplink sw-core-02,Po1,sw-core-02\nsw-hq-01,Te1/1/3,notPresent,up,,,,,,,\nsw-hq-01,Te1/1/4,down,down,0,,,,Spare uplink,,\n"
+        }
+      ],
+      "options": {
+        "valueFields": [
+          "$view"
+        ]
+      },
+      "transformations": [],
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "Port details",
+              "url": "/d/switch-ports-data?var-device=${__data.fields.device}&var-port=${__data.fields.port}"
+            }
+          ]
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "load"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.8
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "speed"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "Mbits"
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "100": {
+                        "text": "100 Mbit/s",
+                        "color": "orange",
+                        "index": 0
+                      },
+                      "1000": {
+                        "text": "1 Gbit/s",
+                        "color": "green",
+                        "index": 1
+                      },
+                      "10000": {
+                        "text": "10 Gbit/s",
+                        "color": "blue",
+                        "index": 2
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "poe_status"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "1": {
+                        "text": "Disabled",
+                        "color": "text",
+                        "index": 0
+                      },
+                      "2": {
+                        "text": "Searching",
+                        "color": "blue",
+                        "index": 1
+                      },
+                      "3": {
+                        "text": "Delivering power",
+                        "color": "green",
+                        "index": 2
+                      },
+                      "4": {
+                        "text": "Fault",
+                        "color": "red",
+                        "index": 3
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "type": "kentrow-switchports-panel",
+      "title": "Alerts",
+      "datasource": {
+        "type": "grafana-testdata-datasource",
+        "uid": "trlxrdZVk"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "ifOperStatus",
+          "scenarioId": "raw_frame",
+          "rawFrameContent": "[{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/1\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/2\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[2]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/3\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/4\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/5\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/6\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[2]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/7\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/8\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/9\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/10\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[2]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/11\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Gi1/0/12\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Te1/1/1\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Te1/1/2/1\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[2]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Te1/1/2/2\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"ifOperStatus\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ifOperStatus\",\"type\":\"number\",\"labels\":{\"__name__\":\"ifOperStatus\",\"ifName\":\"Po1\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}}]"
+        },
+        {
+          "datasource": {
+            "type": "grafana-testdata-datasource",
+            "uid": "trlxrdZVk"
+          },
+          "refId": "alerts",
+          "scenarioId": "raw_frame",
+          "rawFrameContent": "[{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"UplinkDown\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"critical\",\"ifName\":\"Te1/1/1\",\"ifAlias\":\"Uplink sw-core-01\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"LinkFlapping\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"warning\",\"ifName\":\"Gi1/0/2\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"InputErrors\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"warning\",\"ifName\":\"Gi1/0/7\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"HighLoad\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"critical\",\"ifName\":\"Gi1/0/7\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"InputErrors\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"warning\",\"ifName\":\"Te1/1/2/2\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"AggregateDegraded\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"warning\",\"ifName\":\"Po1\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"HighTemperature\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"warning\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"HighLoad\",\"alertstate\":\"pending\",\"instance\":\"sw-hq-03\",\"job\":\"snmp\",\"severity\":\"warning\",\"ifName\":\"Gi1/0/1\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}},{\"schema\":{\"refId\":\"alerts\",\"meta\":{\"type\":\"numeric-multi\"},\"fields\":[{\"name\":\"Time\",\"type\":\"time\"},{\"name\":\"ALERTS\",\"type\":\"number\",\"labels\":{\"__name__\":\"ALERTS\",\"alertname\":\"UplinkDown\",\"alertstate\":\"firing\",\"instance\":\"sw-hq-09\",\"job\":\"snmp\",\"severity\":\"critical\",\"ifName\":\"Te1/1/1\"},\"config\":{}}]},\"data\":{\"values\":[[1798372800000],[1]]}}]"
+        }
+      ],
+      "options": {},
+      "transformations": [],
+      "fieldConfig": {
+        "defaults": {
+          "links": [
+            {
+              "title": "Port details",
+              "url": "/d/switch-ports-data?var-device=${__data.fields.device}&var-port=${__data.fields.port}"
+            },
+            {
+              "title": "Switch",
+              "url": "/d/switch-ports-data?var-device=${__data.fields.device}"
+            }
+          ]
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

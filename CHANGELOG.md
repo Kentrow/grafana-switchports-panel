@@ -17,3 +17,6 @@
 - Metrics of UnPoller without a transformation: the link is told from the speed.
 - Colour of the ports by any column, with the thresholds, colour schemes and value mappings of Grafana, or a colour per
   VLAN. Option Colour fields, which accepts a variable.
+- Active alerts, from a table or from the ALERTS series of Prometheus: a badge on the port, red when one is critical. A
+  port that an alert names keeps its state. Options Alerts frame and Critical severities.
+- PoE: a bolt on the ports that deliver power, in red and struck through on those in fault.
