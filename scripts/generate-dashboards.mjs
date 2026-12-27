@@ -73,8 +73,8 @@ const NODE_EXPORTER = {
   columns: { status: 'operstate', admin_status: 'adminstate', description: 'ifalias' },
 };
 
-/** Fixtures of the rules, each with the height of its panel, and its options. */
-const RULES = [
+/** Fixtures of the placement rules, each with the height of its panel. */
+const PLACEMENT = [
   ['Stack', 'stack', 11],
   ['Chassis', 'chassis', 20],
   ['Broken out ports', 'breakout', 17],
@@ -84,13 +84,26 @@ const RULES = [
   ['Noise', 'noise', 8],
   ['Aggregates named as ports', 'fastpath', 9],
   ['UnPoller', 'unpoller', 9],
+];
+
+/** Fixtures of the states and of the labelled series. */
+const DATA = [
   ['States', 'states', 6, { expectedUp: 'expected' }],
   ['Prometheus series', 'captures/lab-prometheus-auto', 6],
   ['Inventory and series', 'inventory', 6],
   ['node_exporter', 'node-exporter', 6, NODE_EXPORTER],
 ];
 
-let y = 14;
+/** A panel per fixture, one below the other. */
+const column = (rules, firstId, firstY) => {
+  let y = firstY;
+  return rules.map(([title, fixture, h, options], i) => {
+    const gridPos = { x: 0, y, w: 24, h };
+    y += h;
+    return panel(firstId + i, title, gridPos, { targets: queries(fixture), options });
+  });
+};
+
 write('dashboard.json', 'switch-ports-e2e', 'Switch ports e2e', [
   panel(1, 'Quick start', { x: 0, y: 0, w: 24, h: 8 }, { targets: queries('quick-start') }),
   panel(
@@ -99,12 +112,10 @@ write('dashboard.json', 'switch-ports-e2e', 'Switch ports e2e', [
     { x: 0, y: 8, w: 24, h: 6 },
     { targets: [{ datasource: TESTDATA, refId: 'A', scenarioId: 'no_data_points' }] }
   ),
-  ...RULES.map(([title, fixture, h, options], i) => {
-    const gridPos = { x: 0, y, w: 24, h };
-    y += h;
-    return panel(3 + i, title, gridPos, { targets: queries(fixture), options });
-  }),
+  ...column(PLACEMENT, 3, 14),
 ]);
+
+write('data.json', 'switch-ports-data', 'Switch ports data', column(DATA, 1, 0));
 
 write(
   'live.json',
