@@ -14,3 +14,4 @@
 - Table with a time: the latest row of each port.
 - States of a port: link up, no link, disabled by the administrator, fault, expected up, no module, not monitored.
   Options Fault values and Expected up.
+- Metrics of UnPoller without a transformation: the link is told from the speed.

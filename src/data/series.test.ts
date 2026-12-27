@@ -85,7 +85,7 @@ describe('readSeries', () => {
         kind: 'unlabelled-series',
         level: 'warning',
         message:
-          '2 series are left out (ifOperStatus, up): they need a label for the switch (device, instance, host) and one for the port (ifName, ifDescr, interface).',
+          '2 series are left out (ifOperStatus, up): they need a label for the switch (device, instance, host) and one for the port (ifName, ifDescr, interface, port_id).',
       },
     ]);
   });
@@ -251,5 +251,41 @@ describe('several series of a metric for a port', () => {
         { times: points }
       );
     expect(rows(read([item('1', [0]), item('2', times)]))[0]).toMatchObject({ Status: 1 });
+  });
+});
+
+describe('series of UnPoller', () => {
+  const port = (number: number, value: number, metric = 'unpoller_device_port_port_speed_bps') =>
+    series(
+      metric,
+      {
+        ...{ instance: 'unpoller:9130', job: 'unpoller', name: 'USW Rack', site_name: 'default' },
+        ...{ port_id: `USW Rack Port ${number}`, port_name: 'NAS', port_num: String(number) },
+      },
+      value,
+      { refId: metric }
+    );
+
+  it('names the switch in name, since instance is the exporter', () => {
+    expect(rows(read([port(1, 12, 'unpoller_device_port_receive_bytes_total')]))).toMatchObject([
+      { device: 'USW Rack', port: 'USW Rack Port 1', port_num: '1', port_name: 'NAS' },
+    ]);
+  });
+
+  it('tells the link from the speed, for want of a status', () => {
+    expect(rows(read([port(1, 2.5e9), port(2, 0)]))).toMatchObject([
+      { port_num: '1', status: 'up', speed: 2500 },
+      { port_num: '2', status: 'down', speed: 0 },
+    ]);
+  });
+
+  it('does not tell the link of the other switches from their speed', () => {
+    expect(rows(read([series('ifHighSpeed', labels('1'), 0)]))[0]).not.toHaveProperty('status');
+    expect(rows(read([series('port_speed_bps', labels('1'), 0)]))[0]).not.toHaveProperty('status');
+  });
+
+  it('follows the label chosen in the options', () => {
+    const [{ device }] = read([port(1, 1e9)], { seriesDeviceLabels: ['site_name'] }).ports;
+    expect(device).toBe('default');
   });
 });

@@ -170,7 +170,7 @@ export const DEFAULT_OPTIONS: SwitchPortsOptions = {
   upValues: ['up', '1', 'true', 'active', 'connected'],
   faultValues: ['err-disabled', 'errdisabled', 'fault'],
   seriesDeviceLabels: ['device', 'instance', 'host'],
-  seriesPortLabels: ['ifName', 'ifDescr', 'interface'],
+  seriesPortLabels: ['ifName', 'ifDescr', 'interface', 'port_id'],
   columns: {},
   naming: 'auto',
   rows: 'auto',

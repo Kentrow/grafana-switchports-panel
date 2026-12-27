@@ -116,9 +116,9 @@ function stoppedSeries(series: Series[]): (series: Series) => boolean {
 }
 
 /** First of the labels that the series has, with its value. */
-function labelOf(labels: Labels, names: string[], except?: string): { name: string; text: string } | undefined {
+function labelOf(labels: Labels, names: string[]): { name: string; text: string } | undefined {
   for (const name of names) {
-    const text = name === except ? undefined : toText(labels[name]);
+    const text = toText(labels[name]);
     if (text !== undefined) {
       return { name, text };
     }
@@ -145,6 +145,25 @@ function unlabelledIssue(names: string[], { seriesDeviceLabels, seriesPortLabels
 
 const filled = (names: string[], defaults: string[]) => (names.some((n) => n.trim()) ? names : defaults);
 
+/**
+ * Labels of the switch, but the one that names the port: node_exporter names the interface device, and the machine
+ * instance. In the metrics of UnPoller, known by port_id, name is the switch and instance the exporter.
+ */
+const deviceLabels = (names: string[], port: string) =>
+  names.flatMap((name) => {
+    if (name === port) {
+      return [];
+    }
+    return port === 'port_id' && name === 'instance' ? ['name', name] : [name];
+  });
+
+/** UnPoller has no status, and gives the speed in bit/s: 0 without link. */
+const UNPOLLER_SPEED = 'unpoller_device_port_port_speed_bps';
+const UNPOLLER_COLUMNS = [
+  { name: 'status', type: FieldType.string, config: {} },
+  { name: 'speed', type: FieldType.number, config: {} },
+];
+
 const { compare } = new Intl.Collator('en', { numeric: true });
 
 /**
@@ -166,8 +185,7 @@ export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: 
   for (const series of all) {
     const name = nameOf(series);
     const port = labelOf(series.labels, labels.seriesPortLabels);
-    // node_exporter names the interface device, and the machine instance.
-    const device = port && labelOf(series.labels, labels.seriesDeviceLabels, port.name);
+    const device = port && labelOf(series.labels, deviceLabels(labels.seriesDeviceLabels, port.name));
     if (!port || !device) {
       unlabelled.push(name);
       continue;
@@ -192,6 +210,9 @@ export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: 
 
   // An info metric is always 1: what it tells is in its labels.
   const columns = [...metrics.values()].filter((c) => !c.name.endsWith('_info'));
+  if (metrics.has(UNPOLLER_SPEED)) {
+    columns.push(...UNPOLLER_COLUMNS.filter(({ name }) => !metrics.has(name)));
+  }
   const taken = new Set(columns.map((c) => c.name.toLowerCase()));
   const labelNames = [...new Set([...LABEL_COLUMNS, ...Object.values(mapping)])].filter(
     (name) => !taken.has(name.toLowerCase())
@@ -219,6 +240,11 @@ export function readSeries(frames: DataFrame[], { columns: mapping, ...saved }: 
       if (current && !isEmpty(current.value) && !isStopped(current)) {
         cells.set(name, current.value);
       }
+    }
+    const speed = Number(cells.get(UNPOLLER_SPEED) ?? NaN);
+    if (!Number.isNaN(speed)) {
+      cells.set('status', cells.get('status') ?? (speed > 0 ? 'up' : 'down'));
+      cells.set('speed', cells.get('speed') ?? speed / 1e6);
     }
     return { device, port, cells };
   });
