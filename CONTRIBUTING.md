@@ -22,6 +22,7 @@ npm run e2e        # Playwright tests against the running server
 npm run e2e:visual # screenshots compared with their baselines, in Docker; e2e:visual:update accepts a change
 npm run server:demo # the demo with the Rack elevation panel, on Grafana 13.4, in place of the dev stack
 npm run e2e:demo   # its Playwright test, against that server
+npm run screenshots # screenshots of the catalog, from the dev stack running for ten minutes or more
 ```
 
 Changes to `src/plugin.json` need a restart of the Grafana server. The server runs the oldest Grafana version the

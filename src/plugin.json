@@ -24,7 +24,24 @@
         "url": "https://github.com/Kentrow/grafana-switchports-panel/issues"
       }
     ],
-    "screenshots": [],
+    "screenshots": [
+      {
+        "name": "A stack of three switches coloured by the load of its ports, with the card of a port in alert",
+        "path": "img/screenshot-stack.png"
+      },
+      {
+        "name": "The PoE power of each port, with one member of the stack highlighted, light theme",
+        "path": "img/screenshot-poe.png"
+      },
+      {
+        "name": "A colour per VLAN, and the card of an uplink with its neighbour",
+        "path": "img/screenshot-vlan.png"
+      },
+      {
+        "name": "SONiC switches, whose numbers count lanes, with ports broken out",
+        "path": "img/screenshot-layouts.png"
+      }
+    ],
     "version": "%VERSION%",
     "updated": "%TODAY%"
   },

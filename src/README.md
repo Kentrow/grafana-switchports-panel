@@ -1,9 +1,27 @@
 # Switch ports panel
 
+[![CI](https://github.com/Kentrow/grafana-switchports-panel/actions/workflows/ci.yml/badge.svg)](https://github.com/Kentrow/grafana-switchports-panel/actions/workflows/ci.yml)
+[![Grafana](https://img.shields.io/badge/dynamic/json?logo=grafana&label=Grafana&color=F47A20&query=%24.dependencies.grafanaDependency&url=https%3A%2F%2Fraw.githubusercontent.com%2FKentrow%2Fgrafana-switchports-panel%2Fmain%2Fsrc%2Fplugin.json)](https://grafana.com/docs/grafana/latest/)
+[![License](https://img.shields.io/github/license/Kentrow/grafana-switchports-panel)](https://github.com/Kentrow/grafana-switchports-panel/blob/main/LICENSE)
+
 The front panel of your switches, port by port, laid out from the interface names and coloured by link state or by any
 metric.
 
-**Work in progress**: the drawing, the data, the navigation and the recipes are there. The panel is not published yet.
+![A stack of three switches coloured by the load of its ports, with the card of a port in alert](https://raw.githubusercontent.com/Kentrow/grafana-switchports-panel/main/src/img/screenshot-stack.png)
+
+The front panel comes from the data: when a variable goes from a switch of 48 ports to a stack of three, the drawing
+follows, with nothing to draw by hand. The panel knows no data source; it reads tables and labelled series.
+
+- Stacks, chassis, uplink modules, cages and ports broken out are placed from the interface names. A table corrects the
+  models whose names do not tell enough.
+- The link, the disabled ports, the faults and the ports that are not monitored are told apart, and never by colour alone.
+- The colour shows any column: load, speed, errors, PoE power, VLAN. Thresholds, units, value mappings, data links and
+  variables are the standard ones of Grafana.
+- Active alerts put a badge on their port. The card of a port shows its columns, on hover and on focus.
+- A dashboard variable highlights ports, and the arrow keys follow the front panel.
+- What is not drawn is counted and listed in a corner of the panel, never dropped in silence.
+
+![The PoE power of each port, with one member of the stack highlighted](https://raw.githubusercontent.com/Kentrow/grafana-switchports-panel/main/src/img/screenshot-poe.png)
 
 ## Requirements
 

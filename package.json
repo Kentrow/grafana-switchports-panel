@@ -20,7 +20,8 @@
     "fixtures": "node scripts/generate-fixtures.mjs",
     "e2e:visual": "node scripts/visual.mjs",
     "e2e:visual:update": "node scripts/visual.mjs --update-snapshots",
-    "capture": "node scripts/capture-ports.mjs"
+    "capture": "node scripts/capture-ports.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "author": "Kentrow",
   "license": "Apache-2.0",
