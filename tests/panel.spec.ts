@@ -44,7 +44,10 @@ test('keeps the numbers of 48 ports readable in a panel of 600 px', async ({
   await panel.scrollIntoViewIfNeeded();
   const first = panel.getByTestId('port-Gi1/0/1');
   await expect(first).toHaveText('1');
-  expect((await panel.boundingBox())!.width).toBeCloseTo(600, -1);
+  // 600 px, or a little less with the wider margins of the next Grafana.
+  const { width } = (await panel.boundingBox())!;
+  expect(width).toBeGreaterThan(580);
+  expect(width).toBeLessThanOrEqual(601);
   expect((await first.locator('rect').boundingBox())!.width).toBeGreaterThanOrEqual(14);
   // The whole band fits: nothing to scroll to.
   const band = panel.getByTestId('band').first();
