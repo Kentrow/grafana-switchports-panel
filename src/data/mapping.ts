@@ -51,7 +51,9 @@ export interface ReadOptions extends StateOptions {
 /** Field whose name or display name is `name`, ignoring case. */
 export function findField(frame: DataFrame, name: string): Field | undefined {
   const wanted = name.trim().toLowerCase();
-  return frame.fields.find((f) => f.name.toLowerCase() === wanted || f.config.displayName?.toLowerCase() === wanted);
+  // The length first: thousands of series are asked for a dozen names.
+  const isWanted = (text: string | undefined) => text?.length === wanted.length && text.toLowerCase() === wanted;
+  return frame.fields.find((f) => isWanted(f.name) || isWanted(f.config.displayName));
 }
 
 /** Fields of a column, by preference: the one chosen in the options, else those that have one of its names. */
@@ -115,7 +117,14 @@ export const noPortsIssue = (): Issue => ({
 /** Reads a column in a row: the first of its fields that has a value there. */
 export function columnReader(frame: DataFrame, column: Column, columns: ColumnMapping): (row: number) => unknown {
   const fields = columnFields(frame, column, columns);
-  return (row) => fields.find((field) => toText(field.values[row]) !== undefined)?.values[row];
+  return (row) => {
+    for (const { values } of fields) {
+      if (toText(values[row]) !== undefined) {
+        return values[row];
+      }
+    }
+    return undefined;
+  };
 }
 
 /** ifSpeed of a port faster than this gauge of 32 bits can tell (RFC 2863). */
