@@ -5,10 +5,10 @@
 //   npm run capture -- --prometheus http://localhost:9090 --instance sw-core-01 --as cisco-c9300-stack
 //   npm run capture -- --snmpwalk captures/walk.txt --as aruba-cx-6300
 //
-// or, with --grafana, the labelled series as the panel receives them, <name>.json, from the Prometheus data source whose
-// uid is prometheus, or --datasource UID:
+// or, with --frames, the labelled series as the panel receives them, <name>.json, from what the inspector of a panel
+// shows (Inspect, JSON, DataFrame JSON), saved in a file:
 //
-//   npm run capture -- --grafana http://localhost:3000 --instance leaf --as lab-prometheus-auto
+//   npm run capture -- --frames captures/frames.json --instance leaf --as lab-prometheus-auto
 //
 // The walk is made with: snmpbulkwalk -v2c -c COMMUNITY -OQs HOST IF-MIB::ifTable > captures/walk.txt
 //                        snmpbulkwalk -v2c -c COMMUNITY -OQs HOST IF-MIB::ifXTable >> captures/walk.txt
@@ -98,28 +98,19 @@ function anonymisedLabels({ __name__, ifIndex, ifName, ifDescr, ifAlias, ifType 
   return Object.fromEntries(Object.entries(labels).filter(([, value]) => value));
 }
 
-/** Frames of the instant queries of the recipe, one per series, as Grafana gives them to the panel. */
-async function framesFromGrafana(url, uid, instance, device) {
-  const metrics = ['ifOperStatus', 'ifAdminStatus', 'ifHighSpeed', 'ifType_info'];
-  const queries = metrics.map((metric, i) => ({
-    datasource: { type: 'prometheus', uid },
-    refId: String.fromCharCode(65 + i),
-    expr: `${metric}{instance=${JSON.stringify(instance)}}`,
-    instant: true,
-    range: false,
-    format: 'time_series',
-  }));
-  const response = await fetch(new URL('/api/ds/query', url), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: 'now-5m', to: 'now', queries }),
-  });
-  if (!response.ok) {
-    fail(`${url}: HTTP ${response.status}`);
+/** Metrics that are kept from the frames: the others may have labels that tell more than those of the interfaces. */
+const METRICS = [...Object.keys(COLUMNS), 'ifType_info'];
+
+/** Frames of the series of a device, one per series, without what the inspector adds to them. */
+function framesOf(file, instance, device) {
+  const frames = JSON.parse(readFileSync(file, 'utf8'));
+  if (!Array.isArray(frames)) {
+    fail(`${file}: not the DataFrame JSON of the inspector.`);
   }
-  const { results } = await response.json();
-  return queries.flatMap(({ refId }) =>
-    results[refId].frames.map(({ schema, data }) => {
+  const isKept = ({ labels }) => labels?.instance === instance && METRICS.includes(labels.__name__);
+  return frames
+    .filter(({ schema }) => schema.fields.some(isKept))
+    .map(({ schema, data }) => {
       const fields = schema.fields.map(({ name, type, labels, config }) => {
         if (!labels) {
           return { name, type, config };
@@ -129,9 +120,8 @@ async function framesFromGrafana(url, uid, instance, device) {
         const displayNameFromDS = `${__name__}{${text.join(', ')}}`;
         return { name, type, labels: { __name__, ...others }, config: { ...config, displayNameFromDS } };
       });
-      return { schema: { refId, meta: { type: schema.meta.type }, fields }, data };
-    })
-  );
+      return { schema: { refId: schema.refId, meta: { type: schema.meta?.type }, fields }, data };
+    });
 }
 
 const cell = (value = '') => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value);
@@ -141,20 +131,19 @@ const { values: args } = parseArgs({
     prometheus: { type: 'string' },
     instance: { type: 'string' },
     snmpwalk: { type: 'string' },
-    grafana: { type: 'string' },
-    datasource: { type: 'string', default: 'prometheus' },
+    frames: { type: 'string' },
     as: { type: 'string' },
   },
 });
-const source = args.snmpwalk || ((args.prometheus || args.grafana) && args.instance);
+const source = args.snmpwalk || ((args.prometheus || args.frames) && args.instance);
 if (!args.as || !/^[\w-]+$/.test(args.as) || !source) {
   fail(
-    'Usage: npm run capture -- (--prometheus URL --instance NAME | --grafana URL --instance NAME | --snmpwalk FILE) --as MODEL-NAME'
+    'Usage: npm run capture -- (--prometheus URL --instance NAME | --frames FILE --instance NAME | --snmpwalk FILE) --as MODEL-NAME'
   );
 }
 
-if (args.grafana) {
-  const frames = await framesFromGrafana(args.grafana, args.datasource, args.instance, args.as);
+if (args.frames) {
+  const frames = framesOf(args.frames, args.instance, args.as);
   if (frames.length === 0) {
     fail('No series for this instance.');
   }
