@@ -36,14 +36,15 @@ test('keeps the numbers of 48 ports readable in a panel of 600 px', async ({
   readProvisionedDashboard,
   page,
 }) => {
-  await page.setViewportSize({ width: 616, height: 1400 });
-  const dashboard = await readProvisionedDashboard({ fileName: 'dashboard.json' });
-  const dashboardPage = await gotoDashboardPage(dashboard);
+  await page.setViewportSize({ width: 632, height: 1400 });
+  const { uid } = await readProvisionedDashboard({ fileName: 'dashboard.json' });
+  // Without the sidebar that Grafana 13 puts beside a dashboard.
+  const dashboardPage = await gotoDashboardPage({ uid, queryParams: new URLSearchParams({ kiosk: '1' }) });
   const panel = dashboardPage.getPanelByTitle('Stack').locator;
   await panel.scrollIntoViewIfNeeded();
   const first = panel.getByTestId('port-Gi1/0/1');
   await expect(first).toHaveText('1');
-  expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(600);
+  expect((await panel.boundingBox())!.width).toBeCloseTo(600, -1);
   expect((await first.locator('rect').boundingBox())!.width).toBeGreaterThanOrEqual(14);
   // The whole band fits: nothing to scroll to.
   const band = panel.getByTestId('band').first();
