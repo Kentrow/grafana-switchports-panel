@@ -1,6 +1,7 @@
 import { DataFrame, FieldColorModeId, FieldConfigProperty, PanelPlugin, SelectableValue } from '@grafana/data';
 import { SwitchPanel } from './components/SwitchPanel';
 import { FIXED_PORT_SIZE } from './layout/geometry';
+import { migrateOptions, sanitizeOptions } from './migrations';
 import { buildModel } from './model';
 import { COLUMN_NAMES, ColumnMapping, DEFAULT_OPTIONS, SwitchPortsOptions } from './types';
 
@@ -35,7 +36,7 @@ const COLUMN_HELP: Record<keyof ColumnMapping, string> = {
 
 /** Columns that the panel reads, those of the labelled series included, then the labels of the series. */
 export function columnNames(frames: DataFrame[] = [], options: Partial<SwitchPortsOptions> = {}): string[] {
-  const { table } = buildModel(frames, { ...DEFAULT_OPTIONS, ...options });
+  const { table } = buildModel(frames, { ...DEFAULT_OPTIONS, ...sanitizeOptions(options) });
   const fields = [...(table ? [table.frame] : []), ...frames].flatMap((frame) => frame.fields);
   const labels = frames.flatMap((frame) => frame.fields.flatMap((f) => Object.keys(f.labels ?? {})));
   return [
@@ -60,6 +61,7 @@ const multiOptions = (values: string[]) => selectable(values) as unknown as Arra
 const selectable = (values: string[]) => values.map((value) => ({ value, label: value }));
 
 export const plugin = new PanelPlugin<SwitchPortsOptions>(SwitchPanel)
+  .setMigrationHandler(migrateOptions)
   // Standard options apply to the colour fields: thresholds, colour scheme, value mappings, unit, decimals, links.
   .useFieldConfig({
     // The panel never draws an empty value, and has no actions. Min and max stay: they place the percent thresholds and

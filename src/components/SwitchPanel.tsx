@@ -9,6 +9,7 @@ import { drawnBands, portSize } from '../layout/geometry';
 import { highlightedRows } from '../layout/highlight';
 import { drawnPorts, portsOf } from '../layout/ports';
 import { stateCounts } from '../layout/summary';
+import { sanitizeOptions } from '../migrations';
 import { buildModel } from '../model';
 import { DEFAULT_OPTIONS, SwitchPortsOptions } from '../types';
 import { BAND_PADDING, Faceplate } from './Faceplate';
@@ -42,7 +43,8 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
   const { id, data, fieldConfig, options: saved, width, height, timeZone, replaceVariables } = props;
   const theme = useTheme2();
   const styles = useStyles2(getStyles);
-  const options = useMemo(() => ({ ...DEFAULT_OPTIONS, ...saved }), [saved]);
+  // Saved options may lack the newer ones, or be of a wrong shape: their defaults apply.
+  const options = useMemo(() => ({ ...DEFAULT_OPTIONS, ...sanitizeOptions(saved) }), [saved]);
   // The alerts that ended before the end of the range are not active.
   const end = dataEnd(data);
   // Resolved from variables on each render, and compared as a string, so that the looks are only computed on a change.

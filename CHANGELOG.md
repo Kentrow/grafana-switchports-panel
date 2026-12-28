@@ -45,3 +45,5 @@
 - Zabbix recipe: a table of the ports, and the problems as alerts.
 - LibreNMS recipe: the ports of a switch and its active alerts, from its API.
 - Demo stack with the Rack elevation panel: from the rack to the switch, then from an alert to its port.
+- Options of a wrong shape, edited by hand in the panel JSON, take their defaults instead of breaking the panel. A
+  highlight variable written without its `$` gets it.

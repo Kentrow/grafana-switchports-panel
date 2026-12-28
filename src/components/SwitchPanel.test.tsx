@@ -1,9 +1,10 @@
 import React from 'react';
 import { createTheme } from '@grafana/data';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { csvToFrame, loadFixture } from '../testing/fixtures';
 import { panelProps } from '../testing/panel';
 import { series } from '../testing/series';
+import { DEFAULT_OPTIONS } from '../types';
 import { SwitchPanel } from './SwitchPanel';
 
 const draw = (fixture: string, ...rest: Parameters<typeof panelProps> extends [unknown, ...infer R] ? R : never) =>
@@ -209,6 +210,20 @@ describe('SwitchPanel', () => {
     fireEvent.mouseEnter(screen.getByTestId('issues'));
     expect(await screen.findByTestId('issues-list')).toHaveTextContent('No column "laod" to colour the ports');
   });
+
+  it.each([null, 'x', 5, { a: 1 }, ['a', 3, null]])(
+    'draws every port whatever the shape of an option edited by hand, such as %j',
+    (value) => {
+      const count = portNames(draw('stack').container).length;
+      for (const option of [...Object.keys(DEFAULT_OPTIONS), 'portSize']) {
+        cleanup();
+        // The lists of names keep their valid items: "a" is then the only switch to draw.
+        if (option !== 'devices' || !Array.isArray(value)) {
+          expect([option, portNames(draw('stack', { [option]: value }).container).length]).toEqual([option, count]);
+        }
+      }
+    }
+  );
 
   it('follows the options of the layout', () => {
     draw('stack', { hidden: ['Gi*'], showManagement: false });

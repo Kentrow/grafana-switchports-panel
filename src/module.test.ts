@@ -1,8 +1,9 @@
 import { standardEditorsRegistry } from '@grafana/data';
+import { migrateOptions } from './migrations';
 import { columnNames, plugin } from './module';
 import { csvToFrame } from './testing/fixtures';
 import { series } from './testing/series';
-import { DEFAULT_OPTIONS } from './types';
+import { DEFAULT_OPTIONS, SwitchPortsOptions } from './types';
 
 // Grafana fills the registry of the option editors at run time.
 standardEditorsRegistry.setInit(() =>
@@ -19,6 +20,15 @@ describe('module', () => {
     const { frames, columns, ...defaults } = DEFAULT_OPTIONS;
     expect([frames, columns]).toEqual([{}, {}]);
     expect(plugin.defaults).toEqual(defaults);
+  });
+
+  it('brings the options of another version to the current shape', () => {
+    expect(plugin.onPanelMigration).toBe(migrateOptions);
+  });
+
+  it('offers the columns even when the other options have a wrong shape', () => {
+    const options = { hidden: null, columns: null } as unknown as Partial<SwitchPortsOptions>;
+    expect(columnNames([csvToFrame('port,state\n1,up\n', 'A')], options)).toEqual(expect.arrayContaining(['state']));
   });
 
   it('offers the columns of the table, the metrics and the labels', () => {
