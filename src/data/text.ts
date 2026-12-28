@@ -2,7 +2,7 @@ export function toText(raw: unknown): string | undefined {
   if (raw === null || raw === undefined) {
     return undefined;
   }
-  const text = String(raw).trim();
+  const text = (typeof raw === 'string' ? raw : String(raw)).trim();
   return text === '' ? undefined : text;
 }
 

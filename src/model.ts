@@ -45,11 +45,19 @@ export interface SwitchModel {
  * the time range, in ms. Pure, memoized by the panel.
  */
 export function buildModel(frames: DataFrame[], options: ModelOptions, end?: number): SwitchModel {
-  const isAlerts = (frame: DataFrame) => isAlertsFrame(frame, options.frames.alerts);
-  const isLayouts = (frame: DataFrame) =>
-    !isAlerts(frame) && isLayoutsFrame(frame, options.columns, options.frames.layouts);
-  const layouts = readLayouts(frames.filter(isLayouts), options.frames.layouts);
-  const portFrames = frames.filter((frame) => !isAlerts(frame) && !isLayouts(frame));
+  const alertFrames: DataFrame[] = [];
+  const layoutFrames: DataFrame[] = [];
+  const portFrames: DataFrame[] = [];
+  for (const frame of frames) {
+    if (isAlertsFrame(frame, options.frames.alerts)) {
+      alertFrames.push(frame);
+    } else if (isLayoutsFrame(frame, options.columns, options.frames.layouts)) {
+      layoutFrames.push(frame);
+    } else {
+      portFrames.push(frame);
+    }
+  }
+  const layouts = readLayouts(layoutFrames, options.frames.layouts);
   const found = findPortsTable(portFrames, options);
   const series = readSeries(portFrames, options);
   const issues = [...found.issues, ...series.issues, ...layouts.issues];
@@ -58,7 +66,7 @@ export function buildModel(frames: DataFrame[], options: ModelOptions, end?: num
   }
   const joined = found.table ? joinSeries(found.table, series) : { table: seriesTable(series), issues: [] };
   const read = readPorts(joined.table, options);
-  const alerts = assignAlerts(read.ports, readAlerts(frames.filter(isAlerts), options, end));
+  const alerts = assignAlerts(read.ports, readAlerts(alertFrames, options, end));
   // After the alerts: those of a switch left out are not those of a switch that the data do not know.
   const chosen = chooseDevices(alerts.ports, options.devices);
   const placement = placePorts(chosen.ports, options, layouts.layouts);

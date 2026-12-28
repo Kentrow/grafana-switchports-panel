@@ -41,11 +41,12 @@ const DIRECTIONS: Record<string, Direction | undefined> = {
 };
 
 /** Keeps one port as the tab stop of all the switches: this one, else the one that is already, else the first. */
-function keepTabStop(root: Element, port?: Element | null) {
+function keepTabStop(root: Element, port?: Element | null): Element | null {
   const stops = root.querySelectorAll('[data-row][tabindex="0"]');
   const stop = port ?? stops[0] ?? root.querySelector('[data-row][tabindex]');
   stops.forEach((other) => other !== stop && other.setAttribute('tabindex', '-1'));
   stop?.setAttribute('tabindex', '0');
+  return stop;
 }
 
 const focusOn = (element: Element | null | undefined) =>
@@ -132,10 +133,12 @@ export function PortInteractions(props: Props) {
     }
   };
 
-  // The ports drawn anew are not tab stops.
+  // The ports drawn anew are not tab stops: they are only searched when the last one is gone.
+  const tabStop = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    if (panelRef.current) {
-      keepTabStop(panelRef.current);
+    const root = panelRef.current;
+    if (root && !(root.contains(tabStop.current) && tabStop.current?.getAttribute('tabindex') === '0')) {
+      tabStop.current = keepTabStop(root);
     }
   }, [children]);
 
@@ -185,7 +188,7 @@ export function PortInteractions(props: Props) {
     if (row === null || !panelRef.current) {
       return;
     }
-    keepTabStop(panelRef.current, event.target);
+    tabStop.current = keepTabStop(panelRef.current, event.target);
     if (!pressed.current) {
       pointAt(event.target);
       setHover(row);
