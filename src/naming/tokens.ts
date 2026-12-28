@@ -3,7 +3,7 @@ export interface NameTokens {
   /** Everything before the numbers: Gi, Ethernet, xe-, or nothing for 1/1/24. */
   prefix: string;
   /** Numbers between slashes, or colons when there is no slash. */
-  numbers: number[];
+  numbers: readonly number[];
   /** Lane of a breakout port when the name writes it apart: xe-0/0/48:2, swp49s1. */
   lane?: number;
   /** Module written as a letter, A for 1: A1 and B24 on ProCurve switches. */
@@ -17,8 +17,27 @@ const UNIT = /\.\d+$/;
 /** More digits than a port number has. */
 const SERIAL = /\d{5}/;
 
-/** Cuts an interface name into its parts; undefined when it does not end with numbers. */
-export function tokenize(name: string): NameTokens | undefined {
+/** Names kept with their parts: more than the interfaces of a dashboard. */
+const MAX_KNOWN = 10_000;
+const known = new Map<string, Readonly<NameTokens> | undefined>();
+
+/**
+ * Cuts an interface name into its parts; undefined when it does not end with numbers. The parts are kept: the switches
+ * have the same names of ports, which come again on each refresh.
+ */
+export function tokenize(name: string): Readonly<NameTokens> | undefined {
+  if (known.has(name)) {
+    return known.get(name);
+  }
+  if (known.size >= MAX_KNOWN) {
+    known.clear();
+  }
+  const tokens = cut(name);
+  known.set(name, tokens);
+  return tokens;
+}
+
+function cut(name: string): NameTokens | undefined {
   const text = name.trim();
   // The unit of a subinterface is not a position, whatever comes before it: peerlink.4094.
   const subinterface = UNIT.test(text);

@@ -140,19 +140,20 @@ const Ring = ({ box: { x, y, width, height }, styles }: { box: Box; styles: Port
 );
 
 /** The same drawing: the box is made anew on each render, the rest comes from the data. */
-function isSame({ box: a, ...before }: PortShapeProps, { box: b, ...after }: PortShapeProps): boolean {
+function isSame(before: PortShapeProps, after: PortShapeProps): boolean {
   // New data: every port is another one.
   if (before.port !== after.port) {
     return false;
   }
-  const keys = Object.keys(after) as Array<keyof typeof after>;
+  const [a, b] = [before.box, after.box];
+  const keys = Object.keys(after) as Array<keyof PortShapeProps>;
   return (
     a.x === b.x &&
     a.y === b.y &&
     a.width === b.width &&
     a.height === b.height &&
     keys.length === Object.keys(before).length &&
-    keys.every((key) => before[key] === after[key])
+    keys.every((key) => key === 'box' || before[key] === after[key])
   );
 }
 

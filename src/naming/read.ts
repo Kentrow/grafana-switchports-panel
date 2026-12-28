@@ -28,7 +28,7 @@ const distinct = (values: number[]) => new Set(values).size;
 const parentOf = (p: Parsed) => p.numbers.slice(0, -1).join('/');
 
 /** Position of a name with as many numbers as the shape of the device. The third of four is a subslot, always 0. */
-function positionOf(numbers: number[]): Position | undefined {
+function positionOf(numbers: readonly number[]): Position | undefined {
   switch (numbers.length) {
     case 1:
       return { number: numbers[0] };

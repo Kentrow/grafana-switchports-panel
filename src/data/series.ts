@@ -58,23 +58,34 @@ function readField(field: Field, labels: Labels, time: Field | undefined, refId:
   }
   const at = (row: number) => Number(time?.values[row] ?? 0);
   return {
-    ...{ field, labels, refId },
+    field,
+    labels,
+    refId,
     value: field.values[last],
     time: last < 0 ? -Infinity : at(last),
     step: last > 0 ? at(last) - at(last - 1) : undefined,
   };
 }
 
+function hasLabels(labels: Labels): boolean {
+  for (const _ in labels) {
+    return true;
+  }
+  return false;
+}
+
 /** Labelled series of the frames: one per frame for Prometheus, several in a frame joined on time. */
 export function seriesOf(frames: DataFrame[]): Series[] {
-  return frames.flatMap((frame) => {
+  const series: Series[] = [];
+  for (const frame of frames) {
     const time = frame.fields.find((f) => f.type === FieldType.time);
-    return frame.fields.flatMap((field) =>
-      VALUE_TYPES.has(field.type) && field.labels && Object.keys(field.labels).length > 0
-        ? [readField(field, field.labels, time, frame.refId ?? '')]
-        : []
-    );
-  });
+    for (const field of frame.fields) {
+      if (field.labels && VALUE_TYPES.has(field.type) && hasLabels(field.labels)) {
+        series.push(readField(field, field.labels, time, frame.refId ?? ''));
+      }
+    }
+  }
+  return series;
 }
 
 /** Without a legend, Prometheus writes all the labels: {ifName="Gi1/0/1"}. A legend may also be a label alone. */
@@ -180,6 +191,15 @@ export function seriesNames(labels: Labels, options: SeriesLabels): { device?: s
   return { device: device?.text, ports: seriesPortLabels.flatMap((name) => toText(labels[name]) ?? []) };
 }
 
+interface FoundPort {
+  device: string;
+  port: string;
+  /** Label that names the port. */
+  label: string;
+  /** The latest series of each metric. */
+  series: Map<string, Series>;
+}
+
 const { compare } = new Intl.Collator('en', { numeric: true });
 
 /**
@@ -202,7 +222,8 @@ export function readSeries(
     devicesOf.set(port, names);
     return names;
   };
-  const found = new Map<string, { device: string; port: string; label: string; series: Map<string, Series> }>();
+  // By switch, then by port.
+  const found = new Map<string, Map<string, FoundPort>>();
   const metrics = new Map<string, SeriesColumn>();
   const unlabelled: string[] = [];
   for (const series of all) {
@@ -213,11 +234,15 @@ export function readSeries(
       unlabelled.push(name);
       continue;
     }
-    const key = `${device.text}\n${port.text}`;
-    let entry = found.get(key);
+    let ofDevice = found.get(device.text);
+    if (!ofDevice) {
+      ofDevice = new Map();
+      found.set(device.text, ofDevice);
+    }
+    let entry = ofDevice.get(port.text);
     if (!entry) {
       entry = { device: device.text, port: port.text, label: port.name, series: new Map() };
-      found.set(key, entry);
+      ofDevice.set(port.text, entry);
     }
     // A label that changes, such as the description, starts another series: the latest one is the current state.
     const previous = entry.series.get(name);
@@ -241,7 +266,8 @@ export function readSeries(
     (name) => name !== '' && !taken.has(name.toLowerCase())
   );
   const used = new Set<string>();
-  const ports = [...found.values()].map(({ device, port, label, series }): SeriesPort => {
+  const foundPorts = [...found.values()].flatMap((ofDevice) => [...ofDevice.values()]);
+  const ports = foundPorts.map(({ device, port, label, series }): SeriesPort => {
     const cells = new Map<string, unknown>();
     // The labels of the latest series first: an older one may have a description that was removed or changed.
     const latest = [...series.values()].sort((a, b) => b.time - a.time);

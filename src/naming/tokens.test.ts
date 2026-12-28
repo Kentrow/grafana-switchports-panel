@@ -49,3 +49,12 @@ describe('tokenize', () => {
     expect(tokenize(name)).toBeUndefined();
   });
 });
+
+it('reads a name again after more names than it keeps', () => {
+  const first = tokenize('Gi1/0/24');
+  for (let n = 0; n <= 10_000; n++) {
+    tokenize(`Ethernet${n % 100}/${n}`);
+  }
+  expect(tokenize('Gi1/0/24')).toEqual(first);
+  expect(first).toEqual({ prefix: 'Gi', numbers: [1, 0, 24], subinterface: false });
+});
