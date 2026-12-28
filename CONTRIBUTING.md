@@ -51,9 +51,9 @@ plugin supports; set `GRAFANA_VERSION` to try another one.
   `quick-start.csv` are written by `npm run fixtures`, `large.csv` with 24 switches and 1248 ports among them.
 - `tests/fixtures/captures/` holds the interfaces of real devices, anonymised, written by `npm run capture` from a
   Prometheus or from `snmpbulkwalk`: see `scripts/capture-ports.mjs`. The rules that read interface names are checked
-  against them. With `--grafana`, it writes the labelled series as the panel receives them. Raw walks stay in
-  `captures/`, which git ignores. Those named `lab-` come from the simulated switches of [lab/](lab/README.md), which
-  run the real system of the vendor.
+  against them. With `--frames`, it writes the labelled series as the panel receives them, from the DataFrame JSON that
+  the inspector of a panel shows. Raw walks and frames stay in `captures/`, which git ignores. Those named `lab-` come
+  from the simulated switches of [lab/](lab/README.md), which run the real system of the vendor.
 - `npm run dashboards` writes the provisioned dashboards from the fixtures: `dashboard.json`, the placement, `data.json`,
   the states and the labelled series, `views.json`, the colours, the alerts and the links, and `navigation.json`, the
   highlight, the keyboard and the layouts, for the e2e tests; `live.json`, the Prometheus recipe on the metrics of
