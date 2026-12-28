@@ -64,6 +64,10 @@ const frameLabel = (frame: DataFrame) => frame.name || frame.refId || 'unnamed';
 
 /** The frame as a table of ports, if it has a port column. A labelled series is not a table. */
 function portsTable(frame: DataFrame, columns: ColumnMapping): PortsTable | undefined {
+  // Thousands of series: told apart before their names are compared.
+  if (frame.fields.every((field) => field.labels || field.type === FieldType.time)) {
+    return undefined;
+  }
   const [port] = columnFields(frame, 'port', columns);
   if (!port || port.labels) {
     return undefined;

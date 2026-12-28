@@ -73,6 +73,9 @@ export const Mark = ({ state, box: { x, y, width, height }, styles }: MarkProps)
   }
 };
 
+/** The states that have a mark. */
+const isMarked = (state: PortState) => state === 'disabled' || state === 'fault';
+
 /** Side under which a port has no room for the number of its alerts, in pixels. */
 const COUNT_SIZE = 18;
 
@@ -135,12 +138,12 @@ const Ring = ({ box: { x, y, width, height }, styles }: { box: Box; styles: Port
   />
 );
 
-/** Number on a filled port, or over the bar of a disabled one. */
-const numberStyle = (state: PortState, styles: PortStyles) =>
-  state === 'up' || state === 'fault' || state === 'disabled' ? styles[`${state}Number`] : undefined;
-
 /** The same drawing: the box is made anew on each render, the rest comes from the data. */
 function isSame({ box: a, ...before }: PortShapeProps, { box: b, ...after }: PortShapeProps): boolean {
+  // New data: every port is another one.
+  if (before.port !== after.port) {
+    return false;
+  }
   const keys = Object.keys(after) as Array<keyof typeof after>;
   return (
     a.x === b.x &&
@@ -158,56 +161,62 @@ export const PortShape = memo(function PortShape(props: PortShapeProps) {
   const alerts = placeAlerts(port, shared);
   const title = portTitle(port, shared, look, label === MANAGEMENT_LABEL ? '' : label);
   const fontSize = labelFontSize(label, box.width);
+  const shape = (
+    <g
+      // The panel makes one port the tab stop, and moves the focus with the arrow keys.
+      tabIndex={keyboard && -1}
+      role={keyboard ?? 'img'}
+      aria-label={title}
+      data-testid={`port-${port.name}`}
+      data-port={port.name}
+      data-row={port.row}
+      data-state={port.state}
+      data-emphasis={emphasis}
+      opacity={emphasis === 'dim' ? DIMMED : undefined}
+    >
+      {titled && <title>{title}</title>}
+      <rect
+        {...box}
+        rx={cage ? 0 : 3}
+        className={styles.outlines[cage ? 'cage' : 'copper'][port.state]}
+        // The outline still tells a port that nothing monitors.
+        style={look.fill ? { fill: look.fill, stroke: port.state === 'up' ? look.fill : undefined } : undefined}
+      />
+      {look.band && <Band color={look.band} box={box} />}
+      {isMarked(port.state) && <Mark state={port.state} box={box} styles={styles} />}
+      {/* Under the number, which has to stay readable. */}
+      {port.poe && (
+        <Bolt poe={port.poe} box={box} color={port.poe === 'fault' ? undefined : look.text} styles={styles} />
+      )}
+      {fontSize > 0 && (
+        <text
+          x={box.x + box.width / 2}
+          y={box.y + box.height / 2}
+          className={styles.numbers[port.state]}
+          style={look.text ? { fill: look.text } : undefined}
+          fontSize={fontSize}
+        >
+          {label}
+        </text>
+      )}
+      {emphasis === 'highlight' && <Ring box={box} styles={styles} />}
+    </g>
+  );
+  if (alerts.length === 0) {
+    return shape;
+  }
+  // Beside the port and not in it: its number is not a part of the name that the port shows.
   return (
     <>
-      <g
-        // The panel makes one port the tab stop, and moves the focus with the arrow keys.
-        tabIndex={keyboard && -1}
-        role={keyboard ?? 'img'}
-        aria-label={title}
-        data-testid={`port-${port.name}`}
-        data-port={port.name}
-        data-row={port.row}
-        data-state={port.state}
-        data-emphasis={emphasis}
-        opacity={emphasis === 'dim' ? DIMMED : undefined}
-      >
-        {titled && <title>{title}</title>}
-        <rect
-          {...box}
-          rx={cage ? 0 : 3}
-          className={cx(cage ? styles.cage : styles.copper, styles[port.state])}
-          // The outline still tells a port that nothing monitors.
-          style={look.fill ? { fill: look.fill, stroke: port.state === 'up' ? look.fill : undefined } : undefined}
-        />
-        {look.band && <Band color={look.band} box={box} />}
-        <Mark state={port.state} box={box} styles={styles} />
-        {/* Under the number, which has to stay readable. */}
-        {port.poe && (
-          <Bolt poe={port.poe} box={box} color={port.poe === 'fault' ? undefined : look.text} styles={styles} />
-        )}
-        {fontSize > 0 && (
-          <text
-            x={box.x + box.width / 2}
-            y={box.y + box.height / 2}
-            className={cx(styles.number, numberStyle(port.state, styles))}
-            style={look.text ? { fill: look.text } : undefined}
-            fontSize={fontSize}
-          >
-            {label}
-          </text>
-        )}
-        {emphasis === 'highlight' && <Ring box={box} styles={styles} />}
-      </g>
-      {/* Beside the port and not in it: its number is not a part of the name that the port shows. */}
-      {alerts.length > 0 && <AlertBadge {...{ port, alerts, box, emphasis, styles }} />}
+      {shape}
+      <AlertBadge {...{ port, alerts, box, emphasis, styles }} />
     </>
   );
 }, isSame);
 
 const count = { textAnchor: 'middle', dominantBaseline: 'central', fontWeight: 'bold' } as const;
 
-export const getPortStyles = (theme: GrafanaTheme2) => ({
+const getBaseStyles = (theme: GrafanaTheme2) => ({
   copper: css({ fill: theme.colors.background.primary, stroke: theme.colors.border.strong }),
   cage: css({ fill: theme.colors.background.canvas, stroke: theme.colors.text.secondary }),
   up: css({ fill: theme.colors.success.main, stroke: theme.colors.success.main }),
@@ -242,3 +251,24 @@ export const getPortStyles = (theme: GrafanaTheme2) => ({
   // A halo, so that the bar does not cross the number.
   disabledNumber: css({ stroke: theme.colors.background.secondary, strokeWidth: '0.25em', paintOrder: 'stroke' }),
 });
+
+const STATES: PortState[] = ['up', 'down', 'disabled', 'fault', 'expected', 'absent', 'unknown'];
+
+const byState = (classOf: (state: PortState) => string) =>
+  Object.fromEntries(STATES.map((state) => [state, classOf(state)])) as Record<PortState, string>;
+
+/** The classes of a port are combined once per theme, and not for each port. */
+export const getPortStyles = (theme: GrafanaTheme2) => {
+  const base = getBaseStyles(theme);
+  return {
+    ...base,
+    outlines: {
+      copper: byState((state) => cx(base.copper, base[state])),
+      cage: byState((state) => cx(base.cage, base[state])),
+    },
+    // On a filled port, or over the bar of a disabled one.
+    numbers: byState((state) =>
+      cx(base.number, (state === 'up' || state === 'fault' || state === 'disabled') && base[`${state}Number`])
+    ),
+  };
+};

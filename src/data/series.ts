@@ -195,13 +195,20 @@ export function readSeries(
   const all = seriesOf(frames);
   const nameOf = columnNames(all);
   const isStopped = stoppedSeries(all);
+  // Thousands of series, and a handful of labels that name their ports.
+  const devicesOf = new Map<string, string[]>();
+  const deviceNames = (port: string) => {
+    const names = devicesOf.get(port) ?? deviceLabels(labels.seriesDeviceLabels, port);
+    devicesOf.set(port, names);
+    return names;
+  };
   const found = new Map<string, { device: string; port: string; label: string; series: Map<string, Series> }>();
   const metrics = new Map<string, SeriesColumn>();
   const unlabelled: string[] = [];
   for (const series of all) {
     const name = nameOf(series);
     const port = labelOf(series.labels, labels.seriesPortLabels);
-    const device = port && labelOf(series.labels, deviceLabels(labels.seriesDeviceLabels, port.name));
+    const device = port && labelOf(series.labels, deviceNames(port.name));
     if (!port || !device) {
       unlabelled.push(name);
       continue;
@@ -231,7 +238,7 @@ export function readSeries(
   }
   const taken = new Set(columns.map((c) => c.name.toLowerCase()));
   const labelNames = [...new Set([...LABEL_COLUMNS, ...Object.values(mapping), ...extraLabels])].filter(
-    (name) => !taken.has(name.toLowerCase())
+    (name) => name !== '' && !taken.has(name.toLowerCase())
   );
   const used = new Set<string>();
   const ports = [...found.values()].map(({ device, port, label, series }): SeriesPort => {

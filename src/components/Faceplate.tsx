@@ -24,7 +24,7 @@ function laneBoxes(count: number, { x, y, width, height }: Box): Box[] {
   });
 }
 
-interface SlotShapeProps {
+interface SlotDrawing {
   slot: Slot;
   box: Box;
   cage: boolean;
@@ -37,20 +37,21 @@ interface SlotShapeProps {
   emptyStyle: string;
 }
 
-const SlotShape = (props: SlotShapeProps) => {
-  const { slot, box, cage, looks, titled, highlighted, keyboard, labelOf, styles, emptyStyle } = props;
+/** A function and not a component: a refresh draws a thousand slots, and React would pay for each. */
+function drawSlot(key: string, drawing: SlotDrawing) {
+  const { slot, box, cage, looks, titled, highlighted, keyboard, labelOf, styles, emptyStyle } = drawing;
   if (slot.kind === 'empty') {
-    return <rect {...box} rx={cage ? 0 : 3} className={emptyStyle} data-empty={slot.number} />;
+    return <rect key={key} {...box} rx={cage ? 0 : 3} className={emptyStyle} data-empty={slot.number} />;
   }
   if (slot.kind === 'port') {
     const { port, shared, number } = slot;
     const shape = { port, shared, box, cage, titled, emphasis: emphasisOf(port, highlighted), keyboard, styles };
     const look = looks.get(port);
-    return <PortShape {...shape} label={labelOf(port, String(number), look)} look={look} />;
+    return <PortShape key={key} {...shape} label={labelOf(port, String(number), look)} look={look} />;
   }
   const boxes = laneBoxes(slot.lanes.length, box);
   return (
-    <g data-lanes={slot.number}>
+    <g key={key} data-lanes={slot.number}>
       {slot.lanes.map((port, i) =>
         port ? (
           <PortShape
@@ -68,7 +69,7 @@ const SlotShape = (props: SlotShapeProps) => {
       )}
     </g>
   );
-};
+}
 
 interface FaceplateProps {
   drawn: DrawnBand;
@@ -108,21 +109,20 @@ export const Faceplate = memo(function Faceplate({
   });
   const drawBlock = (block: Block, i: number) => {
     const { x, columnX } = geometry.blocks[i];
-    return block.slots.map((slot) => (
-      <SlotShape
-        key={`${i}-${slot.column}-${slot.row}`}
-        slot={slot}
-        box={box(x + columnX(slot.column), slot.row)}
-        cage={block.media === 'cage'}
-        looks={looks}
-        titled={titled}
-        highlighted={highlighted}
-        keyboard={keyboard}
-        labelOf={labelOf}
-        styles={portStyles}
-        emptyStyle={styles.empty}
-      />
-    ));
+    const cage = block.media === 'cage';
+    const shared = {
+      cage,
+      looks,
+      titled,
+      highlighted,
+      keyboard,
+      labelOf,
+      styles: portStyles,
+      emptyStyle: styles.empty,
+    };
+    return block.slots.map((slot) =>
+      drawSlot(`${i}-${slot.column}-${slot.row}`, { ...shared, slot, box: box(x + columnX(slot.column), slot.row) })
+    );
   };
   return (
     <svg
