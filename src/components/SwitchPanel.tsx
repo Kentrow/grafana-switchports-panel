@@ -14,6 +14,7 @@ import { buildModel } from '../model';
 import { DEFAULT_OPTIONS, SwitchPortsOptions } from '../types';
 import { BAND_PADDING, Faceplate } from './Faceplate';
 import { ClearHighlight } from './ClearHighlight';
+import { readableFill } from './colours';
 import { DeviceTitle } from './DeviceTitle';
 import { IssueIndicator } from './IssueIndicator';
 import { Legend } from './Legend';
@@ -222,8 +223,8 @@ const getStyles = (theme: GrafanaTheme2) => ({
   down: '',
   disabled: css({ background: theme.colors.action.disabledBackground, textDecoration: 'line-through' }),
   fault: css({
-    background: theme.colors.error.main,
-    borderColor: theme.colors.error.main,
+    background: readableFill(theme.colors.error),
+    borderColor: readableFill(theme.colors.error),
     color: theme.colors.error.contrastText,
     '&::before': { content: '"! "' },
   }),

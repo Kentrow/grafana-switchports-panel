@@ -2,6 +2,7 @@ import React, { memo } from 'react';
 import { css, cx } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { Alert, PoeState, Port, PortState } from '../types';
+import { readableFill } from './colours';
 import { labelFontSize } from './portLabel';
 import { PortLook } from './portLook';
 import { placeAlerts, portTitle } from './states';
@@ -225,13 +226,13 @@ const getBaseStyles = (theme: GrafanaTheme2) => ({
   // A free port is normal: it keeps its neutral outline.
   down: '',
   disabled: css({ fill: theme.colors.action.disabledBackground, stroke: theme.colors.border.medium }),
-  fault: css({ fill: theme.colors.error.main, stroke: theme.colors.error.main }),
+  fault: css({ fill: readableFill(theme.colors.error), stroke: readableFill(theme.colors.error) }),
   expected: css({ stroke: theme.colors.error.main, strokeWidth: 2 }),
   absent: css({ fill: 'none', stroke: theme.colors.border.strong, strokeDasharray: '1 2' }),
   unknown: css({ fill: 'none', stroke: theme.colors.text.secondary, strokeDasharray: '4 2' }),
   bar: css({ stroke: theme.colors.text.secondary, pointerEvents: 'none' }),
   warning: css({ fill: theme.colors.warning.main, stroke: theme.colors.background.secondary }),
-  critical: css({ fill: theme.colors.error.main, stroke: theme.colors.background.secondary }),
+  critical: css({ fill: readableFill(theme.colors.error), stroke: theme.colors.background.secondary }),
   warningCount: css({ ...count, fill: theme.colors.warning.contrastText }),
   criticalCount: css({ ...count, fill: theme.colors.error.contrastText }),
   bolt: css({ fill: theme.colors.text.primary }),
