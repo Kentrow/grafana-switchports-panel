@@ -117,9 +117,10 @@ function slotsOf(
   return { media, rows, columns, slots };
 }
 
-/** Block of the ports, from the first number to the last one. */
-export function buildBlock({ items, start, ...input }: BlockInput, notes: SlotNotes): Block {
+/** Block of the ports, from the first number, or a lower one that a port has, to the last one. */
+export function buildBlock({ items, start: first, ...input }: BlockInput, notes: SlotNotes): Block {
   let numbers = [...new Set(items.map((i) => i.position.number))].sort((a, b) => a - b);
+  const start = Math.min(first, numbers[0]);
   const span = numbers[numbers.length - 1] - start + 1;
   if (span <= MAX_SLOTS) {
     numbers = Array.from({ length: span }, (_, i) => start + i);
@@ -161,6 +162,11 @@ export function buildLayoutBlock(
   return slotsOf(numbers, onPorts, { ...input, order, firstLane }, notes);
 }
 
-/** Tells whether a number is that of a port of the block, or of one of its lanes. */
-export const isInBlock = ({ first, last, step }: LayoutBlock, number: number) =>
-  number >= first && number < last - ((last - first) % step) + step;
+/**
+ * Tells whether a position is that of a port of the block, or of one of its lanes. A port that names its own lane does
+ * not count the lanes in its number: between two steps, it has no place there.
+ */
+export const isInBlock = ({ first, last, step }: LayoutBlock, { number, lane }: Position) =>
+  number >= first &&
+  number < last - ((last - first) % step) + step &&
+  (lane === undefined || (number - first) % step === 0);

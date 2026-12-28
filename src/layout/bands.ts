@@ -63,7 +63,10 @@ interface MainParts {
 }
 
 /** Splits a module between its main ports and its cages, from the types, the prefixes and the numbers. */
-function splitMain(items: Placed[], origin: number): MainParts & { cagesFrom?: number } {
+function splitMain(all: Placed[], origin: number): MainParts & { cagesFrom?: number } {
+  // A port 0 of another family, next to ports that count from 1, would shift all of them: it goes apart.
+  const counted = all.filter((i) => i.position.number >= origin);
+  const items = counted.length > 0 ? counted : all;
   const [first = [], ...others] = [
     ...groupBy(
       items.filter((i) => i.port.imposed.number === undefined),
@@ -74,7 +77,7 @@ function splitMain(items: Placed[], origin: number): MainParts & { cagesFrom?: n
     .map(([, group]) => group);
   let main = [...first, ...items.filter((i) => i.port.imposed.number !== undefined)];
   const cages: Placed[] = [];
-  const apart: Placed[][] = [];
+  const apart: Placed[][] = items.length < all.length ? [all.filter((i) => i.position.number < origin)] : [];
   const mainSize = numbersOf(main).size;
   const mainEnd = Math.max(...numbersOf(main));
   for (const group of others) {
@@ -126,7 +129,7 @@ function imposedBlocks({ items, layouts }: Module, small: boolean, { rows, first
   // The first block that has a number takes its ports: none is drawn twice.
   const rest = new Set(items);
   const blocks = layouts.map((layout) => {
-    const inside = [...rest].filter((i) => isInBlock(layout, i.position.number));
+    const inside = [...rest].filter((i) => isInBlock(layout, i.position));
     inside.forEach((i) => rest.delete(i));
     const input = { items: inside, media: layout.media ?? media(inside), rows: layout.rows ?? auto, firstLane };
     return buildLayoutBlock(layout, input, notes);

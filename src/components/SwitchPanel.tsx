@@ -161,7 +161,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
                 <span className={styles.unplacedTitle}>Unplaced</span>
                 {device.unplaced.map((port) => (
                   <span
-                    key={port.name}
+                    key={port.row}
                     className={cx(
                       styles.chip,
                       styles[port.state],

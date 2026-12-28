@@ -57,6 +57,11 @@ describe('main block', () => {
     ]);
   });
 
+  it('draws the port 0 of a module when the other ports count from 1', () => {
+    const [{ blocks }] = bandsOf([...ports('Gi1/0/', 1, 24), ...ports('Te1/1/', 0, 3)]);
+    expect(blocks[1].slots.map((s) => s.number)).toEqual([0, 1, 2, 3]);
+  });
+
   it('starts from 1 when only another family of ports has a port 0', () => {
     expect(slotsOf([...ports('port', 1, 4), port('x0')])[0]).toBe('port1');
   });
@@ -448,6 +453,13 @@ describe('ports numbered by their lanes, as SONiC does', () => {
     bandsOf(list, {}, layouts)[0].blocks[0].slots.map((s) =>
       s.kind === 'lanes' ? s.lanes.map((l) => l?.name.replace('Ethernet', '') ?? '-').join(' ') : s.kind
     );
+
+  it('leave out of a block the ports between two steps that name their own lane', () => {
+    const list = [port('xe-0/0/0:0'), port('xe-0/0/4:1'), port('xe-0/0/5:1')];
+    const { devices, issues } = place(list, {}, [block(0, 4, { step: 4 })]);
+    expect(devices[0].bands[0].blocks.map(({ slots }) => slots.map((s) => s.number))).toEqual([[0, 4], [5]]);
+    expect(issues).toMatchObject([{ kind: 'outside-layout', message: expect.stringContaining('xe-0/0/5:1') }]);
+  });
 
   it('are one port per step of the table, and the numbers between are its lanes', () => {
     const list = [...ports('Ethernet', 0, 3), port('Ethernet4'), port('Ethernet8'), port('Ethernet10')];
