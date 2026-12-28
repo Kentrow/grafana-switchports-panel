@@ -8,6 +8,8 @@ import { test, expect } from '@grafana/plugin-e2e';
 const PAGES = [
   // High enough for every panel: Grafana only draws what is seen.
   { fileName: 'dashboard.json', height: 2200, panels: { stack: 'Stack', breakout: 'Broken out ports' } },
+  // 48 ports in a panel of 600 px: the smallest that must stay readable.
+  { fileName: 'dashboard.json', width: 616, height: 2200, panels: { narrow: 'Stack' } },
   { fileName: 'data.json', height: 900, panels: { states: 'States' } },
   { fileName: 'views.json', height: 900, panels: { load: 'Views', alerts: 'Alerts' }, card: 'port-Te1/1/1' },
   { fileName: 'views.json', height: 900, panels: { vlan: 'Views' }, variables: { 'var-view': 'vlan' } },
@@ -20,13 +22,13 @@ const PAGES = [
 ];
 
 for (const theme of ['dark', 'light']) {
-  for (const { fileName, height, panels, variables, card } of PAGES) {
+  for (const { fileName, width = 1280, height, panels, variables, card } of PAGES) {
     test(`draws ${Object.keys(panels).join(' and ')} as before, ${theme} theme`, async ({
       gotoDashboardPage,
       readProvisionedDashboard,
       page,
     }) => {
-      await page.setViewportSize({ width: 1280, height });
+      await page.setViewportSize({ width, height });
       const { uid } = await readProvisionedDashboard({ fileName });
       const queryParams = new URLSearchParams({ theme, ...variables });
       const dashboardPage = await gotoDashboardPage({ uid, queryParams });

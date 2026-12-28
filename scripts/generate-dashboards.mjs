@@ -136,6 +136,16 @@ write('dashboard.json', 'switch-ports-e2e', 'Switch ports e2e', [
 
 write('data.json', 'switch-ports-data', 'Switch ports data', column(DATA, 1, 0));
 
+// large.csv, 24 switches and 1248 ports: the memory test of the e2e tests refreshes it a hundred times.
+write('perf.json', 'switch-ports-perf', 'Switch ports performance', [
+  panel(
+    1,
+    '1248 ports',
+    { x: 0, y: 0, w: 24, h: 24 },
+    { targets: queries('large'), options: { valueFields: ['speed'] } }
+  ),
+]);
+
 /** Settings of the column `name`, whatever the view. */
 const override = (name, properties) => ({
   matcher: { id: 'byName', options: name },

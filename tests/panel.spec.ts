@@ -31,6 +31,26 @@ test('draws the odd ports of a stack above the even ones, and its cages on the r
   expect(uplink.x).toBeGreaterThan(last.x);
 });
 
+test('keeps the numbers of 48 ports readable in a panel of 600 px', async ({
+  gotoDashboardPage,
+  readProvisionedDashboard,
+  page,
+}) => {
+  await page.setViewportSize({ width: 616, height: 1400 });
+  const dashboard = await readProvisionedDashboard({ fileName: 'dashboard.json' });
+  const dashboardPage = await gotoDashboardPage(dashboard);
+  const panel = dashboardPage.getPanelByTitle('Stack').locator;
+  await panel.scrollIntoViewIfNeeded();
+  const first = panel.getByTestId('port-Gi1/0/1');
+  await expect(first).toHaveText('1');
+  expect((await panel.boundingBox())!.width).toBeLessThanOrEqual(600);
+  expect((await first.locator('rect').boundingBox())!.width).toBeGreaterThanOrEqual(14);
+  // The whole band fits: nothing to scroll to.
+  const band = panel.getByTestId('band').first();
+  expect(await band.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  await expect(panel.getByTestId('port-Te1/1/4')).toBeInViewport();
+});
+
 test('displays "No data" when the query returns nothing', async ({ gotoDashboardPage, readProvisionedDashboard }) => {
   const dashboard = await readProvisionedDashboard({ fileName: 'dashboard.json' });
   const dashboardPage = await gotoDashboardPage(dashboard);
