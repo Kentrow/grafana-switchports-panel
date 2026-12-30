@@ -152,3 +152,50 @@ test('draws the switches that the variable chooses, from the layouts table', asy
   expect(second.y).toBe(first.y);
   expect([fifth.x, fifth.y > first.y]).toEqual([first.x, true]);
 });
+
+/** What the test reads of a frame in the answer of a data source. */
+interface Frame {
+  schema: { fields: Array<{ name: string }> };
+  data: { values: unknown[][] };
+}
+
+test('keeps the focus and the card on their port when a refresh changes the rows', async ({
+  gotoDashboardPage,
+  readProvisionedDashboard,
+  page,
+}) => {
+  let isGone = (_port: string) => false;
+  // The answers of the data source, without the rows of some ports.
+  await page.route('**/api/ds/query*', async (route) => {
+    const response = await route.fetch();
+    const body: { results: Record<string, { frames?: Frame[] }> } = await response.json();
+    for (const { data, schema } of Object.values(body.results).flatMap(({ frames = [] }) => frames)) {
+      const names = data.values[schema.fields.findIndex(({ name }) => name === 'port')];
+      if (names) {
+        data.values = data.values.map((values) => values.filter((_, i) => !isGone(String(names[i]))));
+      }
+    }
+    await route.fulfill({ response, json: body });
+  });
+  const { uid } = await readProvisionedDashboard({ fileName: 'navigation.json' });
+  const dashboardPage = await gotoDashboardPage({ uid, queryParams: new URLSearchParams({ refresh: '5s' }) });
+  const card = page.getByTestId('port-card');
+  const focused = page.locator('[data-port]:focus');
+
+  const panel = dashboardPage.getPanelByTitle('Switch').locator;
+  await panel.getByTestId('port-Gi1/0/3').focus();
+  await expect(card).toContainText('Gi1/0/3');
+  isGone = (port) => port === 'Gi1/0/1';
+  await expect(panel.getByTestId('port-Gi1/0/1')).toBeHidden({ timeout: 15_000 });
+  await expect(focused).toHaveAttribute('data-port', 'Gi1/0/3');
+  await expect(card).toContainText('Gi1/0/3');
+
+  // The first member of the stack is gone: the second one is drawn in its place.
+  const stack = dashboardPage.getPanelByTitle('Stack').locator;
+  await stack.getByTestId('port-Gi2/0/7').focus();
+  await expect(card).toContainText('Gi2/0/7');
+  isGone = (port) => /^\D+1\//.test(port);
+  await expect(stack.getByTestId('port-Gi1/0/7')).toBeHidden({ timeout: 15_000 });
+  await expect(focused).toHaveAttribute('data-port', 'Gi2/0/7');
+  await expect(card).toContainText('Gi2/0/7');
+});

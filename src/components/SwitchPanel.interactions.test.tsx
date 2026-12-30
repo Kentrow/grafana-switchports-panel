@@ -284,6 +284,129 @@ describe('keyboard', () => {
   });
 });
 
+describe('new data', () => {
+  const port = (name: string) => screen.getByTestId(`port-${name}`);
+  const focused = () => document.activeElement?.getAttribute('data-port');
+  const focus = (name: string) => act(() => port(name).focus());
+  const table = (...rows: string[]) => [csvToFrame(['device,port,status,lag,description', ...rows].join('\n'), 'A')];
+  const row = (name: string, device = 'sw-01', lag = '') => `${device},${name},up,${lag},${device} ${name}`;
+  const START = ['Gi1/0/1', 'Gi1/0/2', 'Gi1/0/3', 'Gi1/0/4'].map((name) => row(name));
+  /** Draws a table, and gives what replaces it by another one, as a refresh does. */
+  const refreshing = (rows: string[], options: Partial<SwitchPortsOptions> = {}) => {
+    const { rerender } = render(<SwitchPanel {...panelProps(table(...rows), options)} />);
+    return (next: string[]) => rerender(<SwitchPanel {...panelProps(table(...next), options)} />);
+  };
+
+  it('keeps the card on the port that has the focus when a row before it goes', () => {
+    const refresh = refreshing(START);
+    focus('Gi1/0/3');
+    refresh(START.filter((_, i) => i !== 1));
+    expect([focused(), card().Description]).toEqual(['Gi1/0/3', 'sw-01 Gi1/0/3']);
+  });
+
+  it('keeps the card on the port under the pointer when the rows come in another order, or with a new one', () => {
+    const refresh = refreshing(START);
+    hover('Gi1/0/3');
+    refresh([...START].reverse());
+    expect(card().Description).toBe('sw-01 Gi1/0/3');
+    refresh([row('Gi1/0/5'), ...START]);
+    expect(card().Description).toBe('sw-01 Gi1/0/3');
+  });
+
+  it('tells apart the ports of the same name on two switches', () => {
+    const refresh = refreshing([row('Gi1/0/1'), row('Gi1/0/2'), row('Gi1/0/2', 'sw-02')]);
+    const second = within(screen.getByTestId('device-sw-02')).getByTestId('port-Gi1/0/2');
+    act(() => second.focus());
+    refresh([row('Gi1/0/2'), row('Gi1/0/2', 'sw-02')]);
+    expect(card().Description).toBe('sw-02 Gi1/0/2');
+  });
+
+  it('tells apart the ports that only their number tells apart', () => {
+    const frames = (...rows: string[]) => [csvToFrame(['port,number,description', ...rows].join('\n'), 'A')];
+    const ROWS = ['AP,1,one', 'AP,2,two', 'AP,3,three'];
+    const { rerender } = render(<SwitchPanel {...panelProps(frames(...ROWS))} />);
+    act(() => screen.getAllByTestId('port-AP')[2].focus());
+    rerender(<SwitchPanel {...panelProps(frames(...ROWS.slice(1)))} />);
+    expect(card().Description).toBe('three');
+  });
+
+  it('tells apart the ports of the same name and number on two members of a stack', () => {
+    const frames = (...rows: string[]) => [csvToFrame(['port,member,number,description', ...rows].join('\n'), 'A')];
+    const ROWS = ['AP,1,1,one', 'AP,2,1,two', 'AP,3,1,three'];
+    const { rerender } = render(<SwitchPanel {...panelProps(frames(...ROWS))} />);
+    act(() => screen.getAllByTestId('port-AP')[2].focus());
+    rerender(<SwitchPanel {...panelProps(frames(...ROWS.slice(1)))} />);
+    expect(card().Description).toBe('three');
+  });
+
+  it('keeps the focus on its port when the port is drawn at another place', () => {
+    const refresh = refreshing([row('Gi1/0/1'), row('Gi1/0/2'), row('Gi2/0/1'), row('Gi2/0/2')]);
+    focus('Gi2/0/2');
+    // The first member of the stack is gone: the second one takes its place.
+    refresh([row('Gi2/0/1'), row('Gi2/0/2')]);
+    expect([focused(), card().Description]).toEqual(['Gi2/0/2', 'sw-01 Gi2/0/2']);
+    // It is back, at the first place.
+    refresh([row('Gi1/0/1'), row('Gi1/0/2'), row('Gi2/0/1'), row('Gi2/0/2')]);
+    expect([focused(), card().Description]).toEqual(['Gi2/0/2', 'sw-01 Gi2/0/2']);
+  });
+
+  it('keeps the focus on a port without place', () => {
+    const refresh = refreshing([...START, row('Uplink'), row('Backup'), row('Spare')]);
+    focus('Backup');
+    refresh([...START.slice(1), row('Backup'), row('Spare')]);
+    expect([focused(), card().Description]).toEqual(['Backup', 'sw-01 Backup']);
+  });
+
+  it('closes the card of a port that is gone, and leaves it closed when the port is back', () => {
+    const refresh = refreshing(START);
+    hover('Gi1/0/3');
+    refresh(START.filter((_, i) => i !== 2));
+    expect(screen.queryByTestId('port-card')).toBeNull();
+    refresh(START);
+    expect(screen.queryByTestId('port-card')).toBeNull();
+  });
+
+  it('describes the port that takes the place of the one that has the focus', () => {
+    const refresh = refreshing([...START, row('Te1/1/1')]);
+    focus('Te1/1/1');
+    refresh([...START, row('Fo1/1/1')]);
+    expect([focused(), card().Description]).toEqual(['Fo1/1/1', 'sw-01 Fo1/1/1']);
+  });
+
+  it('leaves closed the card that Escape closed, and the focus where it is', () => {
+    const refresh = refreshing([...START, row('Uplink'), row('Backup')]);
+    focus('Backup');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    refresh([...START, row('Backup')]);
+    expect([focused(), screen.queryByTestId('port-card')]).toEqual(['Backup', null]);
+  });
+
+  it('leaves the card to the pointer when another port has the focus', () => {
+    const refresh = refreshing([row('Gi1/0/1'), row('Gi2/0/1'), row('Gi2/0/2')]);
+    focus('Gi2/0/2');
+    hover('Gi2/0/1');
+    refresh([row('Gi2/0/1'), row('Gi2/0/2')]);
+    expect([focused(), card().Description]).toEqual(['Gi2/0/2', 'sw-01 Gi2/0/1']);
+  });
+
+  it('does not take the focus back once it has left the ports', () => {
+    const refresh = refreshing([row('Gi1/0/1'), row('Gi2/0/1')]);
+    focus('Gi2/0/1');
+    act(() => port('Gi2/0/1').blur());
+    refresh([row('Gi2/0/1')]);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('keeps the marks of the aggregate on its ports', () => {
+    const [first, second] = [row('Gi1/0/2', 'sw-01', 'Po1'), row('Gi1/0/3', 'sw-01', 'Po1')];
+    const refresh = refreshing([row('Gi1/0/1'), first, second, row('Gi1/0/4')]);
+    hover('Gi1/0/2');
+    refresh([first, second, row('Gi1/0/4')]);
+    const peers = [...document.querySelectorAll('[data-peer]')].map((p) => p.getAttribute('data-port'));
+    expect(peers).toEqual(['Gi1/0/3']);
+  });
+});
+
 describe('links of a switch', () => {
   const SWITCH = { title: 'Switch', url: '/d/switch' };
 

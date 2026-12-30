@@ -32,3 +32,19 @@ export function drawnPorts({ management, bands, unplaced }: DeviceLayout): Drawn
 export const portsOf = (layout: DeviceLayout): Port[] => [
   ...new Set(drawnPorts(layout).flatMap(({ port, shared }) => [port, ...shared])),
 ];
+
+/** Tells a port from the others of its switch: its name, with its place when the data gives its number. */
+export const portKey = ({ name, imposed: { member, module, number, lane } }: Port): string =>
+  number === undefined ? name : JSON.stringify([name, member, module, number, lane]);
+
+/** The same port in the data of two refreshes, whatever its row. */
+export const isSamePort = (a: Port, b: Port): boolean =>
+  a.name === b.name && a.device === b.device && portKey(a) === portKey(b);
+
+/** What is drawn now for a port of earlier data, among the ports by row. Most often its row has not changed. */
+export function findPort(ports: Map<number, DrawnPort>, port: Port): DrawnPort | undefined {
+  const there = ports.get(port.row);
+  return there && isSamePort(there.port, port)
+    ? there
+    : [...ports.values()].find((drawn) => isSamePort(drawn.port, port));
+}

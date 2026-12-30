@@ -5,7 +5,7 @@ import { ContextMenu, linkModelToContextMenuItems, MenuItem, Portal, useStyles2 
 import { cardPosition, DrawnBand } from '../layout/geometry';
 import { lagPeers } from '../layout/highlight';
 import { Direction, neighbour, portPlaces } from '../layout/navigation';
-import { DrawnPort } from '../layout/ports';
+import { DrawnPort, findPort, isSamePort } from '../layout/ports';
 import { DeviceLayout, Port } from '../types';
 import { followLink, hasLinks, LinkContext, portLinks } from './links';
 import { CardContext, PortCard } from './PortCard';
@@ -62,25 +62,29 @@ export function PortInteractions(props: Props) {
   const styles = useStyles2(getStyles);
   const panelRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
-  const [hover, setHover] = useState<number | null>(null);
+  // The port and not its row: a refresh adds, removes and reorders the rows.
+  const [hover, setHover] = useState<Port | null>(null);
+  const hovered = useMemo(() => (hover ? findPort(ports, hover) : undefined), [ports, hover]);
+  const hoveredRow = hovered?.port.row;
+  const focused = useRef<Port | null>(null);
   const [menu, setMenu] = useState<Menu | null>(null);
-  // Position of the pointer in the window. Moving within a port only moves the card.
-  const pointer = useRef({ x: 0, y: 0 });
+  // Position of the pointer in the window, or of the port that has the focus. Moving within a port only moves the card.
+  const pointer = useRef({ x: 0, y: 0, keyboard: false });
   // A click also gives the focus, which must not move the card.
   const pressed = useRef(false);
 
   /** Puts the card beside a port, for the keyboard. */
   const pointAt = (port: Element) => {
     const box = port.getBoundingClientRect();
-    pointer.current = { x: box.right, y: box.top + box.height / 2 };
+    pointer.current = { x: box.right, y: box.top + box.height / 2, keyboard: true };
   };
 
-  const shapeOf = (row: number) => panelRef.current?.querySelector(`[data-row="${row}"]`);
+  const shapeOf = (row: number) => panelRef.current?.querySelector<HTMLElement | SVGElement>(`[data-row="${row}"]`);
 
-  /** Row of the port under the pointer or the focus, from the data-row attribute of its shape. */
-  const rowAt = (target: EventTarget): number | null => {
+  /** The port under the pointer or the focus, from the data-row attribute of its shape. */
+  const portAt = (target: EventTarget | null): Port | null => {
     const row = target instanceof Element ? target.closest('[data-row]')?.getAttribute('data-row') : undefined;
-    return row && ports.has(Number(row)) ? Number(row) : null;
+    return (row && ports.get(Number(row))?.port) || null;
   };
 
   /** Measures the card once drawn, and moves it next to the pointer, inside the window: a panel can be too low for it. */
@@ -99,11 +103,11 @@ export function PortInteractions(props: Props) {
 
   // The page can scroll below the card, also to show the port that gets the focus.
   useEffect(() => {
-    if (hover === null) {
+    if (hoveredRow === undefined) {
       return;
     }
     const onScroll = () => {
-      const port = shapeOf(hover);
+      const port = shapeOf(hoveredRow);
       if (port && port === document.activeElement) {
         pointAt(port);
         placeCard();
@@ -113,23 +117,23 @@ export function PortInteractions(props: Props) {
     };
     window.addEventListener('scroll', onScroll, true);
     return () => window.removeEventListener('scroll', onScroll, true);
-  }, [hover]);
+  }, [hoveredRow]);
 
   // The other ports of the aggregate, marked in the drawing itself: it is not rendered again.
   const peersOf = useMemo(() => lagPeers([...ports.values()]), [ports]);
   useLayoutEffect(() => {
-    const peers = (hover === null ? [] : peersOf(hover)).flatMap((row) => shapeOf(row) ?? []);
+    const peers = (hoveredRow === undefined ? [] : peersOf(hoveredRow)).flatMap((row) => shapeOf(row) ?? []);
     peers.forEach((peer) => peer.setAttribute('data-peer', ''));
     return () => peers.forEach((peer) => peer.removeAttribute('data-peer'));
-  }, [hover, peersOf]);
+  }, [hoveredRow, peersOf]);
 
   const onMouseMove = (event: React.MouseEvent) => {
-    const row = menu ? null : rowAt(event.target);
-    pointer.current = { x: event.clientX, y: event.clientY };
-    if (row === hover) {
+    const port = menu ? null : portAt(event.target);
+    pointer.current = { x: event.clientX, y: event.clientY, keyboard: false };
+    if (port?.row === hoveredRow) {
       placeCard();
     } else {
-      setHover(row);
+      setHover(port);
     }
   };
 
@@ -142,11 +146,45 @@ export function PortInteractions(props: Props) {
     }
   }, [children]);
 
+  /**
+   * New data can draw the port that has the focus at another place, where React does not take the focus: it follows its
+   * port, and the card with it. When the port is gone, the card is that of the port that has the focus in its place.
+   */
+  const followPorts = () => {
+    const before = focused.current;
+    let shown = hovered?.port ?? null;
+    if (before) {
+      const active = document.activeElement;
+      const drawnPort = findPort(ports, before);
+      const shape = drawnPort && shapeOf(drawnPort.port.row);
+      if (shape && shape !== active && (active === document.body || panelRef.current?.contains(active))) {
+        // The refresh does not scroll the page.
+        shape.focus({ preventScroll: true });
+      }
+      focused.current = portAt(document.activeElement);
+      if (hover && isSamePort(hover, before)) {
+        shown = focused.current;
+        if (pointer.current.keyboard && document.activeElement && shown) {
+          pointAt(document.activeElement);
+        }
+      }
+    }
+    // Last: the focus moved above has shown its card, that the pointer or Escape can have closed.
+    setHover(shown);
+  };
+  const followed = useRef(ports);
+  useLayoutEffect(() => {
+    if (followed.current !== ports) {
+      followed.current = ports;
+      followPorts();
+    }
+  });
+
   /** Links of the port or of the name of the switch under the pointer or the focus. */
   const linksAt = (target: EventTarget): LinkModel[] => {
-    const row = rowAt(target);
+    const port = portAt(target);
     const name = target instanceof Element ? target.closest('[data-switch]')?.getAttribute('data-switch') : undefined;
-    return row !== null ? portLinks(context.table, row, links) : (deviceLinks.get(name ?? '') ?? []);
+    return port ? portLinks(context.table, port.row, links) : (deviceLinks.get(name ?? '') ?? []);
   };
 
   /** Follows the only link, or opens the menu of several. */
@@ -184,29 +222,35 @@ export function PortInteractions(props: Props) {
   };
 
   const onFocus = (event: React.FocusEvent) => {
-    const row = rowAt(event.target);
-    if (row === null || !panelRef.current) {
+    const port = portAt(event.target);
+    if (!port || !panelRef.current) {
       return;
     }
+    focused.current = port;
     tabStop.current = keepTabStop(panelRef.current, event.target);
     if (!pressed.current) {
       pointAt(event.target);
-      setHover(row);
+      setHover(port);
     }
   };
 
+  const onBlur = () => {
+    focused.current = null;
+    setHover(null);
+  };
+
   const onKeyDown = (event: React.KeyboardEvent) => {
-    const row = rowAt(event.target);
-    if (row === null || !(event.target instanceof Element)) {
+    const port = portAt(event.target);
+    if (!port || !(event.target instanceof Element)) {
       return;
     }
     const direction = DIRECTIONS[event.key];
     if (direction) {
       // At an end too: the key does not scroll the page.
       event.preventDefault();
-      const next = neighbour(portPlaces(drawn), row, direction);
+      const next = neighbour(portPlaces(drawn), port.row, direction);
       focusOn(next === undefined ? undefined : shapeOf(next));
-    } else if (event.key === 'Escape' && (hover !== null || menu)) {
+    } else if (event.key === 'Escape' && (hovered || menu)) {
       // Closes the card first, or the menu that does not have the focus yet. With nothing to close, the key goes on to
       // Grafana, which leaves the view of the panel.
       event.stopPropagation();
@@ -222,7 +266,6 @@ export function PortInteractions(props: Props) {
     focusOn(menu?.opener);
   };
 
-  const hovered = hover === null ? undefined : ports.get(hover);
   return (
     <div ref={panelRef} className={styles.panel}>
       <div
@@ -236,7 +279,7 @@ export function PortInteractions(props: Props) {
         onMouseUp={() => (pressed.current = false)}
         onClick={onClick}
         onFocus={onFocus}
-        onBlur={() => setHover(null)}
+        onBlur={onBlur}
         onKeyDown={onKeyDown}
       >
         {children}
