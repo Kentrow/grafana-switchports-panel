@@ -17,6 +17,7 @@ import {
   unplacedIssue,
   virtualIssue,
 } from './issues';
+import { portKey } from './ports';
 import { Placed, SlotNotes } from './slots';
 
 export interface PlaceOptions {
@@ -40,10 +41,6 @@ function originOf(placed: Placed[]): number {
   const most = Math.max(...counts.values());
   return placed.some((p) => p.position.number === 0 && counts.get(p.prefix) === most) ? 0 : 1;
 }
-
-/** What makes a row another port than the one before: its name, and its number when the data gives one. */
-const keyOf = ({ name, imposed: { member, module, number, lane } }: Port) =>
-  number === undefined ? name : JSON.stringify([name, member, module, number, lane]);
 
 /**
  * Blocks of a device: those of the table, else the one of a switch whose numbers count the lanes, when nothing else can
@@ -77,10 +74,10 @@ function placeDevice(
   const lists = { virtual, management, port: candidates };
   for (const port of rows) {
     const kind = interfaceKind(port);
-    if (kind !== 'virtual' && seen.has(keyOf(port))) {
+    if (kind !== 'virtual' && seen.has(portKey(port))) {
       duplicates.push(port);
     } else {
-      seen.add(keyOf(port));
+      seen.add(portKey(port));
       (isHidden(port.name) ? hidden : lists[kind]).push(port);
     }
   }

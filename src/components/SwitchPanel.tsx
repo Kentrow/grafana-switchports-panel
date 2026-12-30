@@ -7,7 +7,7 @@ import { dataEnd } from '../data/alerts';
 import { missingColourIssue } from '../layout/issues';
 import { drawnBands, portSize } from '../layout/geometry';
 import { highlightedRows } from '../layout/highlight';
-import { drawnPorts, portsOf } from '../layout/ports';
+import { drawnPorts, portKey, portsOf } from '../layout/ports';
 import { stateCounts } from '../layout/summary';
 import { sanitizeOptions } from '../migrations';
 import { buildModel } from '../model';
@@ -162,7 +162,7 @@ export function SwitchPanel(props: PanelProps<SwitchPortsOptions>) {
                 <span className={styles.unplacedTitle}>Unplaced</span>
                 {device.unplaced.map((port) => (
                   <span
-                    key={port.row}
+                    key={portKey(port)}
                     className={cx(
                       styles.chip,
                       styles[port.state],

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 (2026-12-30)
+
+First signed version.
+
+### Fixed
+
+- The card stays on its port when a refresh adds, removes or reorders the rows of the data. It described the port that had
+  taken the row.
+- The keyboard focus stays on its port too when the port is drawn at another place, such as when a member of a stack goes.
+
 ## 1.0.0 (2026-12-28)
 
 First version of the panel: the front panel of your switches, port by port, laid out from the interface names.

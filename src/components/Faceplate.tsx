@@ -3,6 +3,7 @@ import { css } from '@emotion/css';
 import { GrafanaTheme2 } from '@grafana/data';
 import { useStyles2 } from '@grafana/ui';
 import { DrawnBand, laneGrid } from '../layout/geometry';
+import { portKey } from '../layout/ports';
 import { Block, Port, Slot } from '../types';
 import { LabelOf } from './portLabel';
 import { PortLook } from './portLook';
@@ -137,7 +138,7 @@ export const Faceplate = memo(function Faceplate({
       <rect x={0.5} y={0.5} width={width - 1} height={height - 1} rx={4} className={styles.plate} />
       {management.map((port, i) => (
         <PortShape
-          key={port.row}
+          key={portKey(port)}
           port={port}
           box={box(Math.floor(i / rows), i % rows)}
           label={labelOf(port, MANAGEMENT_LABEL, looks.get(port))}
